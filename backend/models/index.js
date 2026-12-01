@@ -267,6 +267,7 @@ const cmsSchema = new mongoose.Schema(
               "imageText",
               "notice",
               "contact",
+              "table",
             ],
           },
 
@@ -292,6 +293,16 @@ const cmsSchema = new mongoose.Schema(
 
           items: {
             type: [String],
+            default: [],
+          },
+
+          tableHeaders: {
+            type: [String],
+            default: [],
+          },
+
+          tableRows: {
+            type: [[String]],
             default: [],
           },
 

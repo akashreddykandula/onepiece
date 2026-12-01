@@ -142,7 +142,63 @@ function CMSBlock({ block }) {
           </details>
         </section>
       );
+    case "table":
+      return (
+        <section className="py-3">
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 md:p-8 shadow-sm">
+            {block.title && (
+              <h2 className="font-display font-bold text-2xl md:text-3xl text-brand-900 mb-5">
+                {block.title}
+              </h2>
+            )}
 
+            <div className="overflow-x-auto rounded-xl border border-gray-200">
+              <table className="w-full min-w-[600px] text-sm text-left">
+                <thead className="bg-brand-900 text-white">
+                  <tr>
+                    {(block.tableHeaders || []).map((header, index) => (
+                      <th
+                        key={index}
+                        className="px-5 py-4 font-semibold whitespace-nowrap"
+                      >
+                        {header}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-gray-100">
+                  {(block.tableRows || []).map((row, rowIndex) => (
+                    <tr
+                      key={rowIndex}
+                      className="hover:bg-brand-50/50 transition-colors"
+                    >
+                      {(block.tableHeaders || []).map((_, colIndex) => (
+                        <td
+                          key={colIndex}
+                          className={`px-5 py-4 whitespace-nowrap ${
+                            colIndex === 0
+                              ? "font-semibold text-brand-900"
+                              : "text-gray-600"
+                          }`}
+                        >
+                          {row[colIndex] || "—"}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {block.content && (
+              <p className="mt-4 text-sm text-gray-500 leading-7 whitespace-pre-line">
+                {block.content}
+              </p>
+            )}
+          </div>
+        </section>
+      );
     case "imageText":
       return (
         <section className="py-3">

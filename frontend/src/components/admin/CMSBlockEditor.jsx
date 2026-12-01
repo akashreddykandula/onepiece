@@ -48,6 +48,11 @@ const BLOCK_TYPES = [
     label: "Contact",
     description: "Contact information",
   },
+  {
+    type: "table",
+    label: "Size Guide Table",
+    description: "Measurements in table format",
+  },
 ];
 
 const createBlock = (type, order = 0) => ({
@@ -57,6 +62,9 @@ const createBlock = (type, order = 0) => ({
   content: "",
   image: "",
   items: [],
+  tableHeaders:
+    type === "table" ? ["Size", "Chest", "Length", "Shoulder", "Sleeve"] : [],
+  tableRows: type === "table" ? [["S", "44", "27", "20.5", "8.5"]] : [],
   order,
 });
 
@@ -110,7 +118,52 @@ function BlockEditor({
       items: (block.items || []).filter((_, i) => i !== itemIndex),
     });
   };
+  const updateTableHeader = (columnIndex, value) => {
+    const tableHeaders = [...(block.tableHeaders || [])];
+    tableHeaders[columnIndex] = value;
+    update("tableHeaders", tableHeaders);
+  };
 
+  const updateTableCell = (rowIndex, columnIndex, value) => {
+    const tableRows = (block.tableRows || []).map((row) => [...row]);
+    tableRows[rowIndex][columnIndex] = value;
+    update("tableRows", tableRows);
+  };
+
+  const addTableRow = () => {
+    const headers = block.tableHeaders || [];
+    update("tableRows", [...(block.tableRows || []), headers.map(() => "")]);
+  };
+
+  const removeTableRow = (rowIndex) => {
+    update(
+      "tableRows",
+      (block.tableRows || []).filter((_, i) => i !== rowIndex),
+    );
+  };
+
+  const addTableColumn = () => {
+    update("tableHeaders", [...(block.tableHeaders || []), "New Column"]);
+
+    update(
+      "tableRows",
+      (block.tableRows || []).map((row) => [...row, ""]),
+    );
+  };
+
+  const removeTableColumn = (columnIndex) => {
+    update(
+      "tableHeaders",
+      (block.tableHeaders || []).filter((_, i) => i !== columnIndex),
+    );
+
+    update(
+      "tableRows",
+      (block.tableRows || []).map((row) =>
+        row.filter((_, i) => i !== columnIndex),
+      ),
+    );
+  };
   const typeInfo = BLOCK_TYPES.find((item) => item.type === block.type);
 
   return (
@@ -194,7 +247,8 @@ function BlockEditor({
             block.type === "checklist" ||
             block.type === "faq" ||
             block.type === "imageText" ||
-            block.type === "contact") && (
+            block.type === "contact" ||
+            block.type === "table") && (
             <BlockField label="Heading">
               <input
                 value={block.title || ""}
@@ -246,7 +300,88 @@ function BlockEditor({
               </p>
             </BlockField>
           )}
+          {block.type === "table" && (
+            <BlockField label="Size Guide Table">
+              <div className="overflow-x-auto border border-gray-200 rounded-xl">
+                <table className="w-full min-w-[600px] text-sm">
+                  <thead>
+                    <tr className="bg-gray-50">
+                      {(block.tableHeaders || []).map((header, columnIndex) => (
+                        <th key={columnIndex} className="p-2 border-b">
+                          <input
+                            value={header}
+                            onChange={(e) =>
+                              updateTableHeader(columnIndex, e.target.value)
+                            }
+                            className="input text-xs font-semibold"
+                            placeholder="Column heading"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeTableColumn(columnIndex)}
+                            className="text-red-500 text-xs mt-1"
+                          >
+                            Remove column
+                          </button>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
 
+                  <tbody>
+                    {(block.tableRows || []).map((row, rowIndex) => (
+                      <tr key={rowIndex}>
+                        {(block.tableHeaders || []).map((_, columnIndex) => (
+                          <td key={columnIndex} className="p-2 border-b">
+                            <input
+                              value={row[columnIndex] || ""}
+                              onChange={(e) =>
+                                updateTableCell(
+                                  rowIndex,
+                                  columnIndex,
+                                  e.target.value,
+                                )
+                              }
+                              className="input text-xs"
+                              placeholder="Enter value"
+                            />
+                          </td>
+                        ))}
+                        <td className="p-2 border-b">
+                          <button
+                            type="button"
+                            onClick={() => removeTableRow(rowIndex)}
+                            className="text-red-500"
+                            title="Remove row"
+                          >
+                            <FiTrash2 size={15} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex flex-wrap gap-2 mt-3">
+                <button
+                  type="button"
+                  onClick={addTableRow}
+                  className="btn-secondary text-sm"
+                >
+                  <FiPlus size={14} /> Add Row
+                </button>
+
+                <button
+                  type="button"
+                  onClick={addTableColumn}
+                  className="btn-secondary text-sm"
+                >
+                  <FiPlus size={14} /> Add Column
+                </button>
+              </div>
+            </BlockField>
+          )}
           {block.type === "checklist" && (
             <BlockField label="Checklist Items">
               <div className="space-y-2">
