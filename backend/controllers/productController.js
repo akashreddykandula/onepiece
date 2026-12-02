@@ -158,7 +158,7 @@ exports.getFeaturedProducts = async (req, res) => {
     .sort({ sortOrder: 1, createdAt: -1 })
     .limit(Number(limit))
     .select(
-      "name slug images price comparePrice isOnSale reviewSummary isInStock brand tags",
+      "name slug images price comparePrice isOnSale reviewSummary isInStock brand tags sizes colors",
     );
   res.json({ success: true, products });
 };
@@ -170,7 +170,7 @@ exports.getNewArrivals = async (req, res) => {
     .sort({ createdAt: -1 })
     .limit(Number(limit))
     .select(
-      "name slug images price comparePrice isOnSale reviewSummary isInStock brand tags",
+      "name slug images price comparePrice isOnSale reviewSummary isInStock brand tags sizes colors",
     );
   res.json({ success: true, products });
 };
@@ -182,7 +182,7 @@ exports.getBestSellers = async (req, res) => {
     .sort({ soldCount: -1 })
     .limit(Number(limit))
     .select(
-      "name slug images price comparePrice isOnSale reviewSummary isInStock brand soldCount tags",
+      "name slug images price comparePrice isOnSale reviewSummary isInStock brand soldCount tags sizes colors",
     );
   res.json({ success: true, products });
 };
@@ -194,7 +194,7 @@ exports.getTrendingProducts = async (req, res) => {
     .sort({ viewCount: -1 })
     .limit(Number(limit))
     .select(
-      "name slug images price comparePrice isOnSale reviewSummary isInStock brand tags",
+      "name slug images price comparePrice isOnSale reviewSummary isInStock brand tags sizes colors",
     );
   res.json({ success: true, products });
 };

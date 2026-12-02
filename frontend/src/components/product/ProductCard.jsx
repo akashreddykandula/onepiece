@@ -27,6 +27,8 @@ export default function ProductCard({ product, index = 0 }) {
   const [isHovered, setIsHovered] = useState(false);
   const [selectedColor, setSelectedColor] = useState(null);
   const [quickAdded, setQuickAdded] = useState(false);
+  const [showSizeOptions, setShowSizeOptions] = useState(false);
+  const [selectedSize, setSelectedSize] = useState("");
 
   if (!product) return null;
 
@@ -59,7 +61,14 @@ export default function ProductCard({ product, index = 0 }) {
   const handleQuickAdd = (e) => {
     e.preventDefault();
     e.stopPropagation();
+
     if (!product.isInStock) return;
+
+    setShowSizeOptions(true);
+  };
+  const confirmQuickAdd = (e, size) => {
+    e.preventDefault();
+    e.stopPropagation();
 
     addToCart({
       _id: product._id,
@@ -67,15 +76,17 @@ export default function ProductCard({ product, index = 0 }) {
       name: product.name,
       price: product.price,
       image: primary,
-      size: product.sizes?.[0] || "",
+      size,
       color: selectedColor?.name || product.colors?.[0]?.name || "",
       colorHex: selectedColor?.hex || product.colors?.[0]?.hex || "",
     });
 
+    setSelectedSize(size);
+    setShowSizeOptions(false);
     setQuickAdded(true);
+
     setTimeout(() => setQuickAdded(false), 1800);
   };
-
   const handleWishlist = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -198,32 +209,76 @@ export default function ProductCard({ product, index = 0 }) {
           </span>
         ) : null}
 
-        {/* Quick Add Overlay Button */}
-        <div className="absolute inset-x-2 bottom-2 z-10 opacity-0 group-hover:opacity-100 transition-all duration-200 translate-y-1 group-hover:translate-y-0">
-          <button
-            onClick={handleQuickAdd}
-            disabled={!product.isInStock}
-            className={`w-full py-2 px-2 rounded-lg font-semibold text-[10px] sm:text-xs tracking-wider uppercase shadow-md flex items-center justify-center gap-1.5 transition-all ${
-              quickAdded
-                ? "bg-emerald-600 text-white"
-                : product.isInStock
-                  ? "bg-brand-900 hover:bg-brand-800 text-white backdrop-blur-xs"
-                  : "bg-gray-200 text-gray-400 cursor-not-allowed"
-            }`}
-          >
-            <AnimatePresence mode="wait">
-              {quickAdded ? (
-                <motion.span key="added" className="flex items-center gap-1">
-                  <FiCheck size={13} /> Added
-                </motion.span>
-              ) : (
-                <motion.span key="add" className="flex items-center gap-1">
-                  <FiShoppingBag size={13} />
-                  {product.isInStock ? "Quick Add" : "Out of Stock"}
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </button>
+        {/* Quick Add Size Selection */}
+        <div className="absolute inset-x-2 bottom-2 z-20">
+          <AnimatePresence>
+            {showSizeOptions ? (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 10 }}
+                className="bg-white rounded-xl shadow-xl p-3 border border-gray-200"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-gray-800">
+                    Select Size
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowSizeOptions(false)}
+                    className="text-gray-400 hover:text-red-500 text-sm"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {(product.sizes || []).map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={(e) => confirmQuickAdd(e, size)}
+                      className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-700 hover:bg-brand-900 hover:text-white hover:border-brand-900 transition-all"
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+
+                {(!product.sizes || product.sizes.length === 0) && (
+                  <p className="text-xs text-gray-500">
+                    No sizes available. Please open product details.
+                  </p>
+                )}
+              </motion.div>
+            ) : (
+              <motion.button
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={handleQuickAdd}
+                disabled={!product.isInStock}
+                className={`w-full py-2 px-2 rounded-lg font-semibold text-[10px] sm:text-xs tracking-wider uppercase shadow-md flex items-center justify-center gap-1.5 transition-all ${
+                  quickAdded
+                    ? "bg-emerald-600 text-white"
+                    : product.isInStock
+                      ? "bg-brand-900 hover:bg-brand-800 text-white"
+                      : "bg-gray-200 text-gray-400 cursor-not-allowed"
+                }`}
+              >
+                {quickAdded ? (
+                  <>
+                    <FiCheck size={13} /> Added
+                  </>
+                ) : (
+                  <>
+                    <FiShoppingBag size={13} /> Quick Add
+                  </>
+                )}
+              </motion.button>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
