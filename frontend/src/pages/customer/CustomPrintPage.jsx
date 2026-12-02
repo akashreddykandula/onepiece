@@ -184,7 +184,31 @@ export default function CustomPrintPage() {
     setDragActive(false);
     handleFiles(e.dataTransfer.files);
   };
+  const getPlacementPosition = (area) => {
+    switch (area.toLowerCase()) {
+      case "front":
+      case "front chest":
+        return { side: "Front", position: { x: 0, y: 0 } };
 
+      case "left chest":
+        return { side: "Front", position: { x: -45, y: -20 } };
+
+      case "right chest":
+        return { side: "Front", position: { x: 45, y: -20 } };
+
+      case "back":
+        return { side: "Back", position: { x: 0, y: 25 } };
+
+      case "sleeves":
+        return { side: "Front", position: { x: 65, y: 0 } };
+
+      case "both sides":
+        return { side: "Front", position: { x: 0, y: 0 } };
+
+      default:
+        return { side: "Front", position: { x: 0, y: 0 } };
+    }
+  };
   const resetTransform = () => {
     setDesignPosition({ x: 0, y: 0 });
     setDesignScale(1);
@@ -540,7 +564,10 @@ export default function CustomPrintPage() {
                           />
                         )}
                       <img
-                        src={selectedProduct.images?.[0]?.url}
+                        src={
+                          selectedColor?.images?.[0]?.url ||
+                          selectedProduct.images?.[0]?.url
+                        }
                         alt={selectedProduct.name}
                         className="w-full h-full object-cover transition-all duration-300 select-none"
                         style={{
@@ -557,11 +584,16 @@ export default function CustomPrintPage() {
 
                       {/* Printable Area Target Overlay */}
                       <div
-                        className="absolute left-1/2 top-[28%] -translate-x-1/2
-             w-44 h-44
-             border-2 border-dashed border-brand-500/60
-             rounded-lg
-             pointer-events-none flex items-start justify-center pt-1"
+                        className="absolute left-1/2 -translate-x-1/2
+    w-44 h-44
+    border-2 border-dashed border-brand-500/60
+    rounded-lg
+    pointer-events-none flex items-start justify-center pt-1
+    transition-all duration-300"
+                        style={{
+                          top: `calc(28% + ${designPosition.y}px)`,
+                          left: `calc(50% + ${designPosition.x}px)`,
+                        }}
                       >
                         <span className="text-[10px] font-bold text-brand-600 bg-white/80 px-2 py-0.5 rounded-full shadow-xs">
                           {selectedArea} ({selectedSide})
@@ -773,30 +805,10 @@ export default function CustomPrintPage() {
                         onClick={() => {
                           setSelectedArea(area);
 
-                          switch (area) {
-                            case "Front Chest":
-                              setSelectedSide("Front");
-                              setDesignPosition({ x: 0, y: 0 });
-                              break;
+                          const placement = getPlacementPosition(area);
 
-                            case "Left Chest":
-                              setSelectedSide("Front");
-                              setDesignPosition({ x: -45, y: -20 });
-                              break;
-
-                            case "Back":
-                              setSelectedSide("Back");
-                              setDesignPosition({ x: 0, y: 25 });
-                              break;
-
-                            case "Both Sides":
-                              setSelectedSide("Front");
-                              setDesignPosition({ x: 0, y: 0 });
-                              break;
-
-                            default:
-                              setDesignPosition({ x: 45, y: 0 });
-                          }
+                          setSelectedSide(placement.side);
+                          setDesignPosition(placement.position);
                         }}
                         className={`px-3 py-2.5 rounded-xl text-xs font-semibold border-2 transition-all ${
                           selectedArea === area
