@@ -228,8 +228,8 @@ export default function ProductCard({ product, index = 0 }) {
 
         {/* Desktop Image Navigation Arrows */}
         <AnimatePresence>
-          {orderedImages.length > 1 && isHovered && (
-            <div className="hidden sm:flex absolute inset-x-2 top-1/2 -translate-y-1/2 justify-between pointer-events-none z-20">
+          {orderedImages.length > 1 && (
+            <div className="flex absolute inset-x-2 top-1/2 -translate-y-1/2 justify-between pointer-events-none z-20">
               <motion.button
                 type="button"
                 initial={{ opacity: 0, x: -8 }}
@@ -237,7 +237,7 @@ export default function ProductCard({ product, index = 0 }) {
                 exit={{ opacity: 0, x: -8 }}
                 onClick={handlePrevImage}
                 aria-label="Previous image"
-                className="pointer-events-auto text-black hover:scale-110 active:scale-95 transition-all drop-shadow-sm p-1"
+                className="pointer-events-auto flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 backdrop-blur-sm text-black shadow-md hover:scale-110 active:scale-95 transition-all"
               >
                 <FiArrowLeft size={20} strokeWidth={2.5} />
               </motion.button>
@@ -249,7 +249,7 @@ export default function ProductCard({ product, index = 0 }) {
                 exit={{ opacity: 0, x: 8 }}
                 onClick={handleNextImage}
                 aria-label="Next image"
-                className="pointer-events-auto text-black hover:scale-110 active:scale-95 transition-all drop-shadow-sm p-1"
+                className="pointer-events-auto flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 backdrop-blur-sm text-black shadow-md hover:scale-110 active:scale-95 transition-all"
               >
                 <FiArrowRight size={20} strokeWidth={2.5} />
               </motion.button>
