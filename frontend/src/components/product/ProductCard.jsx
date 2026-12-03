@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -14,7 +14,6 @@ import { useCart, useWishlist } from "@hooks/index";
 import {
   formatPrice,
   getDiscount,
-  getPrimaryImage,
   productEnquiryMessage,
   openWhatsApp,
 } from "@utils/helpers";
@@ -30,8 +29,19 @@ export default function ProductCard({ product, index = 0 }) {
   const [showSizeOptions, setShowSizeOptions] = useState(false);
   const [selectedSize, setSelectedSize] = useState("");
 
+  // Touch swipe references
+  const touchStartX = useRef(0);
+  const touchStartY = useRef(0);
+  const swipeTriggered = useRef(false);
+
+  // Reset image when product changes
+  useEffect(() => {
+    setActiveImageIdx(0);
+  }, [product?._id]);
+
   if (!product) return null;
 
+  // Product images
   const images = product.images || [];
 
   const orderedImages = [
@@ -40,24 +50,12 @@ export default function ProductCard({ product, index = 0 }) {
   ];
 
   const primary = orderedImages[0]?.url || "";
-  const secondary = orderedImages[1]?.url || primary;
   const currentImg = orderedImages[activeImageIdx]?.url || primary;
-  // useEffect(() => {
-  //   if (orderedImages.length <= 1) return;
-
-  //   // Pause autoplay while user is hovering
-  //   if (isHovered) return;
-
-  //   const interval = setInterval(() => {
-  //     setActiveImageIdx((prev) => (prev + 1) % orderedImages.length);
-  //   }, 3000);
-
-  //   return () => clearInterval(interval);
-  // }, [orderedImages.length, isHovered]);
 
   const discount = getDiscount(product.price, product.comparePrice);
   const wishlisted = isWishlisted(product._id);
 
+  // Quick Add
   const handleQuickAdd = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -66,6 +64,7 @@ export default function ProductCard({ product, index = 0 }) {
 
     setShowSizeOptions(true);
   };
+
   const confirmQuickAdd = (e, size) => {
     e.preventDefault();
     e.stopPropagation();
@@ -87,32 +86,100 @@ export default function ProductCard({ product, index = 0 }) {
 
     setTimeout(() => setQuickAdded(false), 1800);
   };
+
+  // Wishlist
   const handleWishlist = (e) => {
     e.preventDefault();
     e.stopPropagation();
+
     toggleWishlist(product._id, product.name);
   };
 
+  // WhatsApp
   const handleWhatsApp = (e) => {
     e.preventDefault();
     e.stopPropagation();
+
     openWhatsApp(productEnquiryMessage(product));
   };
 
+  // Previous image
   const handlePrevImage = (e) => {
     e.preventDefault();
     e.stopPropagation();
+
+    if (orderedImages.length <= 1) return;
 
     setActiveImageIdx((prev) =>
       prev === 0 ? orderedImages.length - 1 : prev - 1,
     );
   };
 
+  // Next image
   const handleNextImage = (e) => {
     e.preventDefault();
     e.stopPropagation();
 
+    if (orderedImages.length <= 1) return;
+
     setActiveImageIdx((prev) => (prev + 1) % orderedImages.length);
+  };
+
+  // Mobile touch start
+  const handleTouchStart = (e) => {
+    if (e.touches.length !== 1) return;
+
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+    swipeTriggered.current = false;
+  };
+
+  // Mobile touch end
+  const handleTouchEnd = (e) => {
+    if (!touchStartX.current || orderedImages.length <= 1) {
+      return;
+    }
+
+    const touchEndX = e.changedTouches[0].clientX;
+    const touchEndY = e.changedTouches[0].clientY;
+
+    const differenceX = touchStartX.current - touchEndX;
+    const differenceY = touchStartY.current - touchEndY;
+
+    // Reset touch coordinates
+    touchStartX.current = 0;
+    touchStartY.current = 0;
+
+    // Ignore vertical scrolling
+    if (Math.abs(differenceY) > Math.abs(differenceX)) {
+      return;
+    }
+
+    // Ignore small movements
+    if (Math.abs(differenceX) < 45) {
+      return;
+    }
+
+    swipeTriggered.current = true;
+
+    // Swipe left = next image
+    if (differenceX > 0) {
+      setActiveImageIdx((prev) => (prev + 1) % orderedImages.length);
+    } else {
+      // Swipe right = previous image
+      setActiveImageIdx((prev) =>
+        prev === 0 ? orderedImages.length - 1 : prev - 1,
+      );
+    }
+  };
+
+  // Prevent product navigation after a swipe
+  const handleImageClickCapture = (e) => {
+    if (swipeTriggered.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      swipeTriggered.current = false;
+    }
   };
 
   return (
@@ -123,20 +190,29 @@ export default function ProductCard({ product, index = 0 }) {
       transition={{ duration: 0.3, delay: index * 0.03 }}
       className="group relative flex flex-col w-full rounded-xl bg-white border border-gray-100/80 shadow-xs hover:shadow-lg transition-all duration-300 overflow-hidden"
     >
-      {/* Visual / Media Container */}
+      {/* Product Image Container */}
       <div
         className="relative aspect-[3/4] w-full overflow-hidden bg-gray-50"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
       >
-        <Link to={`/product/${product.slug}`} className="block w-full h-full">
-          <div className="relative w-full h-full overflow-hidden">
+        <Link
+          to={`/product/${product.slug}`}
+          className="block w-full h-full"
+          onClickCapture={handleImageClickCapture}
+        >
+          <div
+            className="relative w-full h-full overflow-hidden touch-pan-y select-none"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+          >
             <AnimatePresence mode="wait">
               <motion.img
-                key={activeImageIdx}
+                key={`${product._id}-${activeImageIdx}`}
                 src={currentImg}
                 alt={product.name}
                 loading="lazy"
+                draggable={false}
                 className="absolute inset-0 w-full h-full object-cover object-center"
                 initial={{ x: "100%" }}
                 animate={{ x: 0 }}
@@ -150,11 +226,12 @@ export default function ProductCard({ product, index = 0 }) {
           </div>
         </Link>
 
-        {/* --- DESKTOP SLIDING ARROWS --- */}
+        {/* Desktop Image Navigation Arrows */}
         <AnimatePresence>
           {orderedImages.length > 1 && isHovered && (
             <div className="hidden sm:flex absolute inset-x-2 top-1/2 -translate-y-1/2 justify-between pointer-events-none z-20">
               <motion.button
+                type="button"
                 initial={{ opacity: 0, x: -8 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -8 }}
@@ -164,7 +241,9 @@ export default function ProductCard({ product, index = 0 }) {
               >
                 <FiArrowLeft size={20} strokeWidth={2.5} />
               </motion.button>
+
               <motion.button
+                type="button"
                 initial={{ opacity: 0, x: 8 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 8 }}
@@ -178,7 +257,7 @@ export default function ProductCard({ product, index = 0 }) {
           )}
         </AnimatePresence>
 
-        {/* --- PAGINATION DOTS --- */}
+        {/* Pagination Dots */}
         {orderedImages.length > 1 && (
           <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1 z-20 pointer-events-none">
             {orderedImages.slice(0, 5).map((_, idx) => (
@@ -224,6 +303,7 @@ export default function ProductCard({ product, index = 0 }) {
                   <span className="text-xs font-bold text-gray-800">
                     Select Size
                   </span>
+
                   <button
                     type="button"
                     onClick={() => setShowSizeOptions(false)}
@@ -254,6 +334,7 @@ export default function ProductCard({ product, index = 0 }) {
               </motion.div>
             ) : (
               <motion.button
+                type="button"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -282,14 +363,14 @@ export default function ProductCard({ product, index = 0 }) {
         </div>
       </div>
 
-      {/* Card Body */}
+      {/* Product Details */}
       <div className="p-2.5 sm:p-3 flex flex-col gap-1">
         {/* Brand */}
         <span className="text-[9px] font-bold uppercase tracking-widest text-gray-400">
           {product.brand || "ONE PIECE"}
         </span>
 
-        {/* Title */}
+        {/* Product Name */}
         <Link to={`/product/${product.slug}`} className="block">
           <h3 className="text-xs sm:text-sm font-medium text-gray-800 line-clamp-1 group-hover:text-brand-900 transition-colors capitalize">
             {product.name}
@@ -302,6 +383,7 @@ export default function ProductCard({ product, index = 0 }) {
             {product.colors.slice(0, 4).map((color) => (
               <button
                 key={color.name}
+                type="button"
                 title={color.name}
                 onClick={() => setSelectedColor(color)}
                 className={`w-2.5 h-2.5 rounded-full border border-black/10 transition-transform ${
@@ -315,7 +397,7 @@ export default function ProductCard({ product, index = 0 }) {
           </div>
         )}
 
-        {/* Price & Actions Row */}
+        {/* Price and Actions */}
         <div className="mt-1 flex items-center justify-between gap-1 pt-1 border-t border-gray-100">
           <div className="flex items-baseline gap-1.5 flex-wrap">
             <span className="text-xs sm:text-sm font-bold text-gray-900">
@@ -336,7 +418,9 @@ export default function ProductCard({ product, index = 0 }) {
           </div>
 
           <div className="flex items-center gap-0.5">
+            {/* Wishlist */}
             <button
+              type="button"
               onClick={handleWishlist}
               aria-label="Wishlist"
               className={`p-1 rounded-full transition-colors ${
@@ -351,7 +435,9 @@ export default function ProductCard({ product, index = 0 }) {
               />
             </button>
 
+            {/* WhatsApp */}
             <button
+              type="button"
               onClick={handleWhatsApp}
               aria-label="WhatsApp"
               className="p-1 rounded-full text-gray-400 hover:text-[#25D366] hover:bg-emerald-50 transition-colors"
