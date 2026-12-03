@@ -42,18 +42,18 @@ export default function ProductCard({ product, index = 0 }) {
   const primary = orderedImages[0]?.url || "";
   const secondary = orderedImages[1]?.url || primary;
   const currentImg = orderedImages[activeImageIdx]?.url || primary;
-  useEffect(() => {
-    if (orderedImages.length <= 1) return;
+  // useEffect(() => {
+  //   if (orderedImages.length <= 1) return;
 
-    // Pause autoplay while user is hovering
-    if (isHovered) return;
+  //   // Pause autoplay while user is hovering
+  //   if (isHovered) return;
 
-    const interval = setInterval(() => {
-      setActiveImageIdx((prev) => (prev + 1) % orderedImages.length);
-    }, 3000);
+  //   const interval = setInterval(() => {
+  //     setActiveImageIdx((prev) => (prev + 1) % orderedImages.length);
+  //   }, 3000);
 
-    return () => clearInterval(interval);
-  }, [orderedImages.length, isHovered]);
+  //   return () => clearInterval(interval);
+  // }, [orderedImages.length, isHovered]);
 
   const discount = getDiscount(product.price, product.comparePrice);
   const wishlisted = isWishlisted(product._id);
