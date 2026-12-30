@@ -227,9 +227,10 @@ export default function ProductCard({ product, index = 0 }) {
         </Link>
 
         {/* Desktop Image Navigation Arrows */}
+        {/* Desktop Image Navigation Arrows (hidden on mobile, no background) */}
         <AnimatePresence>
-          {orderedImages.length > 1 && (
-            <div className="flex absolute inset-x-2 top-1/2 -translate-y-1/2 justify-between pointer-events-none z-20">
+          {orderedImages.length > 1 && isHovered && (
+            <div className="hidden md:flex absolute inset-x-2 top-1/2 -translate-y-1/2 justify-between pointer-events-none z-20">
               <motion.button
                 type="button"
                 initial={{ opacity: 0, x: -8 }}
@@ -237,9 +238,9 @@ export default function ProductCard({ product, index = 0 }) {
                 exit={{ opacity: 0, x: -8 }}
                 onClick={handlePrevImage}
                 aria-label="Previous image"
-                className="pointer-events-auto flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 backdrop-blur-sm text-black shadow-md hover:scale-110 active:scale-95 transition-all"
+                className="pointer-events-auto flex items-center justify-center w-9 h-9 bg-transparent text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] hover:scale-110 active:scale-95 transition-all"
               >
-                <FiArrowLeft size={20} strokeWidth={2.5} />
+                <FiArrowLeft size={22} strokeWidth={2.25} />
               </motion.button>
 
               <motion.button
@@ -249,9 +250,9 @@ export default function ProductCard({ product, index = 0 }) {
                 exit={{ opacity: 0, x: 8 }}
                 onClick={handleNextImage}
                 aria-label="Next image"
-                className="pointer-events-auto flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 backdrop-blur-sm text-black shadow-md hover:scale-110 active:scale-95 transition-all"
+                className="pointer-events-auto flex items-center justify-center w-9 h-9 bg-transparent text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] hover:scale-110 active:scale-95 transition-all"
               >
-                <FiArrowRight size={20} strokeWidth={2.5} />
+                <FiArrowRight size={22} strokeWidth={2.25} />
               </motion.button>
             </div>
           )}
