@@ -10,6 +10,7 @@ const { getIO } = require("../socket");
 const path = require("path");
 const fs = require("fs");
 const CustomPrintOrder = require("../models/CustomPrintOrder");
+const bwipjs = require("bwip-js");
 
 // POST /api/orders/validate-product-coupon
 exports.validateProductCoupon = async (req, res, next) => {
@@ -907,7 +908,7 @@ exports.downloadInvoice = async (req, res, next) => {
       .fillColor(NAVY)
       .fontSize(24)
       .font("Helvetica-Bold")
-      .text("ONE PIECE", 105, 32);
+      .text("ONE PIECE FASHION", 105, 32);
 
     doc
       .fillColor(PRIMARY)
@@ -978,7 +979,7 @@ exports.downloadInvoice = async (req, res, next) => {
       .fillColor("#111827")
       .font("Helvetica-Bold")
       .fontSize(9.5)
-      .text("ONE PIECE", 48, startY + 24);
+      .text("ONE PIECE FASHION", 48, startY + 24);
     doc
       .font("Helvetica")
       .fontSize(8.5)
@@ -1304,7 +1305,7 @@ exports.downloadInvoice = async (req, res, next) => {
       .fillColor(PRIMARY)
       .font("Helvetica-Bold")
       .fontSize(12)
-      .text("Thank you for shopping with ONE PIECE!", 35, footerY, {
+      .text("Thank you for shopping with ONE PIECE FASHION!", 35, footerY, {
         align: "center",
       });
 
@@ -1352,6 +1353,7 @@ exports.downloadInvoice = async (req, res, next) => {
     next(err);
   }
 };
+
 exports.downloadShippingLabel = async (req, res, next) => {
   try {
     const order = await Order.findById(req.params.id);
@@ -1360,101 +1362,155 @@ exports.downloadShippingLabel = async (req, res, next) => {
       return next(new AppError("Order not found.", 404));
     }
 
-    const doc = new PDFDocument({
-      size: "A6",
-      margin: 20,
+    const a = order.shippingAddress || {};
+    const orderNumber = String(order.orderNumber);
+
+    const barcode = await bwipjs.toBuffer({
+      bcid: "code128",
+      text: orderNumber,
+      scale: 2,
+      height: 10,
+      includetext: false,
+      backgroundcolor: "FFFFFF",
     });
 
+    // 4 x 6 inch thermal label
+    const doc = new PDFDocument({
+      size: [288, 432],
+      margin: 12,
+      autoFirstPage: true,
+    });
+
+    res.setHeader("Content-Type", "application/pdf");
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename=ShippingLabel-${order.orderNumber}.pdf`,
+      `attachment; filename=ShippingLabel-${orderNumber}.pdf`,
     );
-    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Cache-Control", "no-store");
 
     doc.pipe(res);
 
-    const PRIMARY = "#0A5ACB";
+    const BLACK = "#111111";
+    const GREY = "#555555";
 
-    // Header
+    // BARCODE
+    doc.image(barcode, 55, 12, {
+      fit: [178, 35],
+      align: "center",
+    });
+
     doc
-      .fillColor(PRIMARY)
       .font("Helvetica-Bold")
-      .fontSize(18)
-      .text("ONE PIECE");
+      .fontSize(9)
+      .fillColor(BLACK)
+      .text(orderNumber, 12, 50, {
+        width: 264,
+        align: "center",
+        lineBreak: false,
+      });
 
-    doc.fillColor("#666").fontSize(8).text("Shipping Label");
+    doc.moveTo(12, 69).lineTo(276, 69).lineWidth(1).stroke();
 
-    doc.moveDown();
+    // DESTINATION ROUTING
+    doc.font("Helvetica-Bold").fontSize(7).text("DESTINATION PIN CODE", 18, 78);
 
-    // Order Number
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(17)
+      .text(String(a.pincode || "N/A"), 18, 91);
+
     doc
       .font("Helvetica-Bold")
       .fontSize(11)
-      .fillColor("#000")
-      .text(`Order : #${order.orderNumber}`);
-
-    doc.moveDown(0.5);
-
-    // Payment Badge
-    const prepaid = String(order.paymentInfo?.method).toLowerCase() !== "cod";
-
-    doc
-      .roundedRect(20, 78, 80, 22, 5)
-      .fillAndStroke(
-        prepaid ? "#DCFCE7" : "#FEF3C7",
-        prepaid ? "#22C55E" : "#F59E0B",
-      );
-
-    doc
-      .fillColor(prepaid ? "#166534" : "#92400E")
-      .font("Helvetica-Bold")
-      .fontSize(10)
-      .text(prepaid ? "PREPAID" : "COD", 20, 85, {
-        width: 80,
-        align: "center",
+      .text(String(a.city || "").toUpperCase(), 110, 96, {
+        width: 158,
+        align: "right",
+        lineBreak: false,
       });
 
-    doc.moveDown(2);
+    doc.moveTo(12, 119).lineTo(276, 119).lineWidth(1).stroke();
 
-    // Receiver
+    // SHIP TO
     doc
-      .fillColor("#000")
       .font("Helvetica-Bold")
-      .fontSize(12)
-      .text(order.shippingAddress.name);
-
-    doc.font("Helvetica").fontSize(10).text(order.shippingAddress.phone);
-
-    doc.moveDown(0.5);
-
-    doc.text(order.shippingAddress.line1);
-
-    if (order.shippingAddress.line2) {
-      doc.text(order.shippingAddress.line2);
-    }
-
-    doc.text(`${order.shippingAddress.city}, ${order.shippingAddress.state}`);
-
-    doc.text(
-      `${order.shippingAddress.pincode}, ${
-        order.shippingAddress.country || "India"
-      }`,
-    );
-
-    doc.moveDown();
+      .fontSize(8)
+      .fillColor(BLACK)
+      .text("SHIP TO", 18, 128);
 
     doc
       .font("Helvetica-Bold")
-      .text(`Amount : ₹${order.pricing.total.toFixed(2)}`);
+      .fontSize(10)
+      .text(String(a.name || "Customer"), 18, 143, {
+        width: 252,
+      });
 
-    doc.moveDown();
+    doc
+      .font("Helvetica")
+      .fontSize(8)
+      .fillColor(BLACK)
+      .text(`Phone: ${a.phone || "N/A"}`, 18, 160);
 
-    doc.strokeColor("#ddd").moveTo(20, 240).lineTo(280, 240).stroke();
+    let y = 176;
 
-    doc.fontSize(8).fillColor("#666").text("Courier Use Only", 20, 250, {
-      align: "center",
-      width: 260,
+    const receiverLines = [
+      a.line1,
+      a.line2,
+      [a.city, a.state].filter(Boolean).join(", "),
+      `PIN: ${a.pincode || "N/A"}`,
+      a.country || "India",
+    ].filter(Boolean);
+
+    receiverLines.forEach((line) => {
+      doc.font("Helvetica").fontSize(8).text(String(line), 18, y, {
+        width: 252,
+        height: 14,
+        ellipsis: true,
+      });
+
+      y += 15;
     });
+
+    // DIVIDER
+    doc.moveTo(12, 270).lineTo(276, 270).lineWidth(1).stroke();
+
+    // SHIP FROM
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(8)
+      .fillColor(BLACK)
+      .text("SHIP FROM", 18, 280);
+
+    doc.font("Helvetica-Bold").fontSize(10).text("ONE PIECE FASHION", 18, 295);
+
+    doc
+      .font("Helvetica")
+      .fontSize(8)
+      .fillColor(BLACK)
+      .text(
+        "Beside Clock Tower, VRC, Somasekara Puram, Nellore, Andhra Pradesh - 524003",
+        18,
+        312,
+        {
+          width: 252,
+          height: 32,
+          ellipsis: true,
+        },
+      );
+
+    doc.font("Helvetica").fontSize(8).text("Phone: +91 81212 18099", 18, 350);
+
+    // FOOTER
+    doc.moveTo(12, 370).lineTo(276, 370).lineWidth(1).stroke();
+
+    doc
+      .font("Helvetica")
+      .fontSize(7)
+      .fillColor(GREY)
+      .text("ONE PIECE FASHION | onepiece.fashion99@gmail.com", 18, 382, {
+        width: 252,
+        align: "center",
+        lineBreak: false,
+      });
 
     doc.end();
   } catch (err) {
