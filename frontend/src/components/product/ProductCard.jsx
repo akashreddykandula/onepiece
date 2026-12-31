@@ -48,6 +48,16 @@ export default function ProductCard({ product, index = 0 }) {
     ...images.filter((img) => img.isPrimary),
     ...images.filter((img) => !img.isPrimary),
   ];
+  // Automatically change product images every 3 seconds
+  useEffect(() => {
+    if (orderedImages.length <= 1) return;
+
+    const interval = setInterval(() => {
+      setActiveImageIdx((prev) => (prev + 1) % orderedImages.length);
+    }, 8000);
+
+    return () => clearInterval(interval);
+  }, [product?._id, orderedImages.length]);
 
   const primary = orderedImages[0]?.url || "";
   const currentImg = orderedImages[activeImageIdx]?.url || primary;
