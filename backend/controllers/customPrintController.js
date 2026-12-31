@@ -95,8 +95,15 @@ exports.createOrder = async (req, res) => {
       uploadedDesigns,
     });
 
-    // --- Send Email Notifications ---
-    emailService.sendCustomPrintReceived(order).catch(console.error);
+    // --- Send Customer and Admin Email Notifications ---
+
+    emailService.sendCustomPrintReceived(order).catch((err) => {
+      console.error("CUSTOM PRINT CUSTOMER EMAIL FAILED:", err);
+    });
+
+    emailService.sendAdminNewCustomPrint(order).catch((err) => {
+      console.error("CUSTOM PRINT ADMIN EMAIL FAILED:", err);
+    });
 
     res.status(201).json({
       success: true,
