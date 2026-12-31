@@ -17,11 +17,11 @@ import toast from "react-hot-toast";
 
 const BANNER_TYPES = [
   "hero",
-  "category",
-  "popup",
-  "announcement",
-  "collection",
-  "festival",
+  // "category",
+  // "popup",
+  // "announcement",
+  // "collection",
+  // "festival",
 ];
 
 export default function AdminBanners() {
