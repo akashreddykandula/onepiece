@@ -844,7 +844,6 @@ async function fetchImageBuffer(source) {
 
   return null;
 }
-
 exports.downloadInvoice = async (req, res, next) => {
   try {
     const order = await Order.findById(req.params.id);
@@ -876,7 +875,7 @@ exports.downloadInvoice = async (req, res, next) => {
 
     // Initialize document with tight vertical layout margins
     const doc = new PDFDocument({
-      size: "A4", // Height: 841.89 pt
+      size: "A4",
       margin: 35,
     });
 
@@ -888,18 +887,20 @@ exports.downloadInvoice = async (req, res, next) => {
 
     doc.pipe(res);
 
-    // Color Palette
-    const PRIMARY = "#0A5ACB";
-    const NAVY = "#0A2A80";
+    // ONE PIECE BRAND COLOR PALETTE
+    const PRIMARY = "#C62828";
+    const NAVY = "#8E1B1B";
     const GREY = "#64748B";
 
-    // Helper to format currency cleanly (PDFKit Standard Helvetica does not support '₹')
+    // Helper to format currency
     const formatCurrency = (amount) => `Rs. ${Number(amount).toFixed(2)}`;
 
     // ------------------------------------
     // 1. Header & Brand Section
     // ------------------------------------
+
     const logoPath = path.join(__dirname, "../public/logo.png");
+
     if (fs.existsSync(logoPath)) {
       doc.image(logoPath, 35, 30, { width: 60 });
     }
@@ -929,7 +930,9 @@ exports.downloadInvoice = async (req, res, next) => {
       .text(`Invoice No : ${order.invoiceNumber || "-"}`, 380, 50, {
         align: "right",
       })
-      .text(`Order No : ${order.orderNumber}`, 380, 62, { align: "right" })
+      .text(`Order No : ${order.orderNumber}`, 380, 62, {
+        align: "right",
+      })
       .text(
         `Date : ${new Date(order.createdAt).toLocaleDateString("en-IN")}`,
         380,
@@ -937,12 +940,12 @@ exports.downloadInvoice = async (req, res, next) => {
         { align: "right" },
       );
 
-    // Custom Order Badge (Positioned cleanly inside header)
+    // Custom Order Badge
     if (isCustomOrder) {
-      doc.roundedRect(410, 90, 150, 20, 10).fillAndStroke("#F3E8FF", "#A855F7");
+      doc.roundedRect(410, 90, 150, 20, 10).fillAndStroke("#FEE2E2", "#DC2626");
 
       doc
-        .fillColor("#7E22CE")
+        .fillColor("#B91C1C")
         .font("Helvetica-Bold")
         .fontSize(8.5)
         .text("CUSTOM PRINT ORDER", 410, 96, {
@@ -952,56 +955,73 @@ exports.downloadInvoice = async (req, res, next) => {
     }
 
     // Header Divider Line
-    doc.moveTo(35, 118).lineTo(560, 118).strokeColor("#E2E8F0").stroke();
+    doc
+      .moveTo(35, 118)
+      .lineTo(560, 118)
+      .strokeColor("#E8B4B4")
+      .lineWidth(1.2)
+      .stroke();
 
     // ------------------------------------
     // 2. Seller & Customer Info
     // ------------------------------------
+
     const startY = 126;
     const boxHeight = 100;
 
     // Seller Box
     doc
       .roundedRect(35, startY, 255, boxHeight, 6)
-      .fillAndStroke("#F8FAFC", "#E2E8F0");
+      .fillAndStroke("#FFF8F8", "#F1D5D5");
+
     // Customer Box
     doc
       .roundedRect(305, startY, 255, boxHeight, 6)
-      .fillAndStroke("#F8FAFC", "#E2E8F0");
+      .fillAndStroke("#FFF8F8", "#F1D5D5");
 
-    // -- Seller Info --
+    // Seller Info
     doc
       .fillColor(PRIMARY)
       .font("Helvetica-Bold")
       .fontSize(10)
       .text("Sold By", 48, startY + 8);
+
     doc
       .fillColor("#111827")
       .font("Helvetica-Bold")
       .fontSize(9.5)
       .text("ONE PIECE FASHION", 48, startY + 24);
+
     doc
       .font("Helvetica")
-      .fontSize(8.5)
+      .fontSize(7.5)
       .fillColor("#475569")
-      .text("Premium Fashion Store", 48, startY + 38)
+      .text("Premium Fashion Store", 48, startY + 38, {
+        width: 230,
+        lineBreak: false,
+      })
       .text(
-        "Beside Clock Tower, VRC, Somasekara Puram, Nellore, Andhra Pradesh 524003",
+        "Beside Clock Tower, VRC, Somasekara Puram, Nellore, Andhra Pradesh - 524003",
         48,
         startY + 50,
+        {
+          width: 230,
+          height: 20,
+          ellipsis: true,
+        },
       )
-      .text(
-        "onepiece.fashion99@gmail.com | www.onepiecefashion.in",
-        48,
-        startY + 62,
-      );
+      .text("onepiece.fashion99@gmail.com", 48, startY + 75, {
+        width: 230,
+        lineBreak: false,
+      });
 
-    // -- Customer Info --
+    // Customer Info
     doc
       .fillColor(PRIMARY)
       .font("Helvetica-Bold")
       .fontSize(10)
       .text("Bill To", 318, startY + 8);
+
     doc
       .fillColor("#111827")
       .font("Helvetica-Bold")
@@ -1009,15 +1029,20 @@ exports.downloadInvoice = async (req, res, next) => {
       .text(order.shippingAddress.name, 318, startY + 24);
 
     let addrText = `${order.shippingAddress.line1}`;
-    if (order.shippingAddress.line2)
+
+    if (order.shippingAddress.line2) {
       addrText += `, ${order.shippingAddress.line2}`;
+    }
 
     doc
       .font("Helvetica")
-      .fontSize(8.5)
+      .fontSize(7.5)
       .fillColor("#475569")
-      .text(`Phone: ${order.shippingAddress.phone}`, 318, startY + 38)
-      .text(addrText, 318, startY + 50, {
+      .text(`Phone: ${order.shippingAddress.phone}`, 318, startY + 38, {
+        width: 230,
+        lineBreak: false,
+      })
+      .text(addrText, 318, startY + 51, {
         width: 230,
         height: 20,
         ellipsis: true,
@@ -1025,16 +1050,22 @@ exports.downloadInvoice = async (req, res, next) => {
       .text(
         `${order.shippingAddress.city}, ${order.shippingAddress.state} - ${order.shippingAddress.pincode}`,
         318,
-        startY + 70,
+        startY + 75,
+        {
+          width: 230,
+          lineBreak: false,
+        },
       );
 
     // ------------------------------------
     // 3. Items Table Setup
     // ------------------------------------
+
     let tableTop = startY + boxHeight + 15;
 
     // Table Header Bar
     doc.roundedRect(35, tableTop, 525, 22, 4).fillAndStroke(PRIMARY, PRIMARY);
+
     doc.fillColor("white").font("Helvetica-Bold").fontSize(9);
 
     doc.text("Item Details", 45, tableTop + 6);
@@ -1044,18 +1075,19 @@ exports.downloadInvoice = async (req, res, next) => {
     doc.text("Amount", 480, tableTop + 6);
 
     let rowY = tableTop + 26;
-    const rowHeight = 54; // Spaced out for double-thumbnails and labels
+    const rowHeight = 54;
 
     for (let index = 0; index < order.items.length; index++) {
       const item = order.items[index];
 
       // Zebra striping
       if (index % 2 === 0) {
-        doc.rect(35, rowY - 2, 525, rowHeight).fill("#F8FAFC");
+        doc.rect(35, rowY - 2, 525, rowHeight).fill("#FFF8F8");
       }
 
-      // --- Thumbnail Image ---
+      // Thumbnail Image
       const imgBuffer = await fetchImageBuffer(item.image);
+
       const approvedDesignBuffer = await fetchImageBuffer(
         customPrintOrder?.previewImage?.url ||
           customPrintOrder?.uploadedDesigns?.[0]?.url,
@@ -1065,42 +1097,51 @@ exports.downloadInvoice = async (req, res, next) => {
       const imgY = rowY + 4;
       const imgSize = 34;
 
-      // Default X position for text
       let textX = imgX + imgSize + 10;
 
       if (imgBuffer) {
         try {
           doc.save();
+
           doc.roundedRect(imgX, imgY, imgSize, imgSize, 4).clip();
-          doc.image(imgBuffer, imgX, imgY, { width: imgSize, height: imgSize });
+
+          doc.image(imgBuffer, imgX, imgY, {
+            width: imgSize,
+            height: imgSize,
+          });
+
           doc.restore();
+
           doc
             .roundedRect(imgX, imgY, imgSize, imgSize, 4)
             .strokeColor("#CBD5E1")
             .lineWidth(0.5)
             .stroke();
 
-          // Render approved design thumbnail next to product thumbnail if present
+          // Approved design thumbnail
           if (item.isCustomPrint && approvedDesignBuffer) {
             const designX = imgX + imgSize + 6;
 
             try {
               doc.save();
+
               doc.roundedRect(designX, imgY, imgSize, imgSize, 4).clip();
+
               doc.image(approvedDesignBuffer, designX, imgY, {
                 width: imgSize,
                 height: imgSize,
               });
+
               doc.restore();
 
               doc
                 .roundedRect(designX, imgY, imgSize, imgSize, 4)
-                .strokeColor("#A855F7")
+                .strokeColor("#DC2626")
                 .lineWidth(1)
                 .stroke();
 
               doc
-                .fillColor("#7E22CE")
+                .fillColor("#B91C1C")
                 .fontSize(5.5)
                 .font("Helvetica-Bold")
                 .text("APPROVED", designX, imgY + imgSize + 2, {
@@ -1108,7 +1149,6 @@ exports.downloadInvoice = async (req, res, next) => {
                   align: "center",
                 });
 
-              // Offset text position dynamically to prevent overlap
               textX = designX + imgSize + 10;
             } catch (e) {}
           }
@@ -1123,12 +1163,13 @@ exports.downloadInvoice = async (req, res, next) => {
           .fillAndStroke("#E2E8F0", "#CBD5E1");
       }
 
-      // --- Item Details (Title, SKU, Color) ---
+      // Item Details
       let detailY = rowY + 4;
 
       doc.fillColor("#111827").font("Helvetica-Bold").fontSize(9);
+
       doc.text(item.name, textX, detailY, {
-        width: 285 - textX, // Constrain text inside details column
+        width: 285 - textX,
         height: 12,
         ellipsis: true,
       });
@@ -1137,7 +1178,7 @@ exports.downloadInvoice = async (req, res, next) => {
 
       if (item.isCustomPrint) {
         doc
-          .fillColor("#7E22CE")
+          .fillColor("#B91C1C")
           .font("Helvetica-Bold")
           .fontSize(7)
           .text("✓ Approved Custom Design", textX, detailY);
@@ -1147,6 +1188,7 @@ exports.downloadInvoice = async (req, res, next) => {
 
       // SKU Code
       doc.font("Helvetica").fontSize(7.5).fillColor(GREY);
+
       doc.text(`SKU: ${item.sku || "N/A"}`, textX, detailY);
 
       detailY += 10;
@@ -1165,24 +1207,30 @@ exports.downloadInvoice = async (req, res, next) => {
           .text(item.color, textX + 11, detailY);
       }
 
-      // --- Size Badge ---
+      // Size Badge
       const sizeText = String(item.size || "OS").toUpperCase();
       const badgeX = 290;
       const badgeY = rowY + 12;
 
       doc
         .roundedRect(badgeX, badgeY, 28, 16, 3)
-        .fillAndStroke("#EFF6FF", "#BFDBFE");
+        .fillAndStroke("#FCE7E7", "#F3B4B4");
+
       doc
         .fillColor(PRIMARY)
         .font("Helvetica-Bold")
         .fontSize(8)
-        .text(sizeText, badgeX, badgeY + 4, { width: 28, align: "center" });
+        .text(sizeText, badgeX, badgeY + 4, {
+          width: 28,
+          align: "center",
+        });
 
-      // --- Quantity, Price, Amount ---
+      // Quantity, Price, Amount
       doc.fillColor("#111827").font("Helvetica").fontSize(9);
+
       doc.text(item.quantity.toString(), 350, rowY + 14);
       doc.text(formatCurrency(item.price), 390, rowY + 14);
+
       doc
         .font("Helvetica-Bold")
         .text(formatCurrency(item.price * item.quantity), 465, rowY + 14, {
@@ -1203,6 +1251,7 @@ exports.downloadInvoice = async (req, res, next) => {
     // ------------------------------------
     // 4. Payment Summary & Status
     // ------------------------------------
+
     let summaryY = rowY + 12;
     const summaryWidth = 210;
     const summaryX = 350;
@@ -1210,7 +1259,8 @@ exports.downloadInvoice = async (req, res, next) => {
     // Payment Box
     doc
       .roundedRect(summaryX, summaryY, summaryWidth, 115, 6)
-      .fillAndStroke("#F8FAFC", "#E2E8F0");
+      .fillAndStroke("#FFF8F8", "#F1D5D5");
+
     doc
       .fillColor(PRIMARY)
       .font("Helvetica-Bold")
@@ -1218,20 +1268,25 @@ exports.downloadInvoice = async (req, res, next) => {
       .text("Payment Summary", summaryX + 12, summaryY + 10);
 
     let sy = summaryY + 28;
+
     const drawSummaryRow = (label, value, color = "#334155", bold = false) => {
       doc
         .fillColor(color)
         .font(bold ? "Helvetica-Bold" : "Helvetica")
         .fontSize(8.5);
+
       doc.text(label, summaryX + 12, sy);
+
       doc.text(value, summaryX + summaryWidth - 90, sy, {
         width: 78,
         align: "right",
       });
+
       sy += 15;
     };
 
     drawSummaryRow("Subtotal", formatCurrency(order.pricing.subtotal));
+
     drawSummaryRow(
       "Shipping",
       order.pricing.shippingCost === 0
@@ -1259,11 +1314,14 @@ exports.downloadInvoice = async (req, res, next) => {
       .lineTo(summaryX + summaryWidth - 12, sy)
       .strokeColor("#CBD5E1")
       .stroke();
+
     sy += 6;
 
     // Total Line
     doc.font("Helvetica-Bold").fontSize(10).fillColor("#111827");
+
     doc.text("Grand Total", summaryX + 12, sy);
+
     doc.text(
       formatCurrency(order.pricing.total),
       summaryX + summaryWidth - 100,
@@ -1273,9 +1331,11 @@ exports.downloadInvoice = async (req, res, next) => {
 
     // Payment Status Pill
     const statusY = summaryY + 122;
+
     doc
       .roundedRect(summaryX, statusY, summaryWidth, 26, 4)
       .fillAndStroke("#ECFDF5", "#BBF7D0");
+
     doc
       .fillColor("#15803D")
       .font("Helvetica-Bold")
@@ -1293,7 +1353,8 @@ exports.downloadInvoice = async (req, res, next) => {
     // ------------------------------------
     // 5. Single-Page Footer Section
     // ------------------------------------
-    const footerY = 680;
+
+    const footerY = 650;
 
     doc
       .moveTo(35, footerY - 10)
@@ -1309,15 +1370,16 @@ exports.downloadInvoice = async (req, res, next) => {
         align: "center",
       });
 
-    // Terms and Contact Side-By-Side (Saves Vertical Space)
+    // Terms and Contact Side-By-Side
     const colY = footerY + 22;
 
-    // Terms Column (Left)
+    // Terms Column
     doc
       .fillColor("#111827")
       .font("Helvetica-Bold")
       .fontSize(8.5)
       .text("Terms & Conditions", 35, colY);
+
     doc
       .font("Helvetica")
       .fillColor("#475569")
@@ -1329,12 +1391,13 @@ exports.downloadInvoice = async (req, res, next) => {
       )
       .text("• Computer-generated; signature not required.", 35, colY + 22);
 
-    // Support Column (Right)
+    // Support Column
     doc
       .fillColor("#111827")
       .font("Helvetica-Bold")
       .fontSize(8.5)
       .text("Need Help?", 350, colY);
+
     doc
       .font("Helvetica")
       .fillColor("#475569")
@@ -1343,10 +1406,10 @@ exports.downloadInvoice = async (req, res, next) => {
       .text("Phone: +91 81212 18099", 350, colY + 22);
 
     // Page Number Footer
-    doc
-      .fillColor("#94A3B8")
-      .fontSize(8)
-      .text("Page 1 of 1", 35, 805, { width: 525, align: "center" });
+    doc.fillColor("#94A3B8").fontSize(8).text("Page 1 of 1", 35, 785, {
+      width: 525,
+      align: "center",
+    });
 
     doc.end();
   } catch (err) {
