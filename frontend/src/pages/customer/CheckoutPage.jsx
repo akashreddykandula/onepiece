@@ -17,7 +17,7 @@ import {
   FiPercent,
   FiEdit3,
 } from "react-icons/fi";
-import { orderAPI, paymentAPI, couponAPI } from "@services/api";
+import { orderAPI, paymentAPI, couponAPI, productAPI } from "@services/api";
 import { clearCart } from "@store/index";
 import { useAuth } from "@hooks/index";
 import {
@@ -67,6 +67,10 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState("razorpay");
   const [couponCode, setCouponCode] = useState("");
   const [couponApplied, setCouponApplied] = useState(null);
+  const [productCoupons, setProductCoupons] = useState({});
+  const [availableProductCoupons, setAvailableProductCoupons] = useState({});
+  const [productCouponInputs, setProductCouponInputs] = useState({});
+  const [productCouponLoading, setProductCouponLoading] = useState({});
   const [couponLoading, setCouponLoading] = useState(false);
   const [processing, setProcessing] = useState(false);
 
@@ -80,6 +84,44 @@ export default function CheckoutPage() {
   );
   const [showBillDetails, setShowBillDetails] = useState(false);
   const [showOrderItems, setShowOrderItems] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchProductCoupons = async () => {
+      try {
+        const results = await Promise.all(
+          cart.items.map((item) => productAPI.getOne(item._id)),
+        );
+
+        if (cancelled) return;
+
+        const coupons = {};
+
+        results.forEach((response) => {
+          const product = response.data.product;
+          const coupon = product?.productCoupon;
+
+          if (coupon?.enabled && coupon.code) {
+            coupons[product._id] = coupon;
+          }
+        });
+
+        setAvailableProductCoupons(coupons);
+      } catch (error) {
+        console.error("Failed to fetch product coupons:", error);
+      }
+    };
+
+    if (cart.items.length > 0) {
+      fetchProductCoupons();
+    } else {
+      setAvailableProductCoupons({});
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cart.items]);
 
   useEffect(() => {
     if (cart.items.length === 0 && window.location.pathname === "/checkout") {
@@ -101,6 +143,11 @@ export default function CheckoutPage() {
 
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
+
+    if (Object.keys(productCoupons).length > 0) {
+      toast.error("Remove product coupons before applying a global coupon.");
+      return;
+    }
     setCouponLoading(true);
     try {
       const res = await couponAPI.validate(couponCode, cart.subtotal);
@@ -118,13 +165,78 @@ export default function CheckoutPage() {
       setCouponLoading(false);
     }
   };
+  const applyProductCoupon = async (productId, code, quantity) => {
+    if (!code?.trim()) return;
 
+    if (couponApplied) {
+      toast.error("Remove the global coupon before applying product coupons.");
+      return;
+    }
+
+    setProductCouponLoading((prev) => ({
+      ...prev,
+      [productId]: true,
+    }));
+
+    try {
+      const response = await orderAPI.validateProductCoupon({
+        productId,
+        code: code.trim().toUpperCase(),
+        quantity,
+      });
+
+      setProductCoupons((prev) => ({
+        ...prev,
+        [productId]: {
+          code: code.trim().toUpperCase(),
+          discount: response.data.discount,
+        },
+      }));
+
+      toast.success(
+        `Product coupon applied! You save ${formatPrice(response.data.discount)}`,
+      );
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Invalid product coupon");
+    } finally {
+      setProductCouponLoading((prev) => ({
+        ...prev,
+        [productId]: false,
+      }));
+    }
+  };
   const removeCoupon = () => {
     setCouponApplied(null);
     setCouponCode("");
   };
+  const removeProductCoupon = (productId) => {
+    setProductCoupons((prev) => {
+      const updated = { ...prev };
+      delete updated[productId];
+      return updated;
+    });
 
-  const finalTotal = Math.max(0, cart.total - (couponApplied?.discount || 0));
+    setProductCouponInputs((prev) => ({
+      ...prev,
+      [productId]: "",
+    }));
+  };
+
+  const productCouponTotal = Object.values(productCoupons).reduce(
+    (total, coupon) => total + (coupon.discount || 0),
+    0,
+  );
+
+  const finalTotal = Math.max(
+    0,
+    cart.total - (couponApplied?.discount || 0) - productCouponTotal,
+  );
+  const totalDiscount = (couponApplied?.discount || 0) + productCouponTotal;
+
+  const discountedGST =
+    Math.round(
+      ((Math.max(0, cart.subtotal - totalDiscount) * 18) / 118) * 100,
+    ) / 100;
 
   const onSubmit = async (formData) => {
     setProcessing(true);
@@ -157,6 +269,12 @@ export default function CheckoutPage() {
         shippingAddress,
         paymentMethod,
         couponCode: couponApplied?.code,
+        productCouponCodes: Object.entries(productCoupons).map(
+          ([product, coupon]) => ({
+            product,
+            code: coupon.code,
+          }),
+        ),
         guestInfo: !user
           ? {
               name: formData.name,
@@ -713,10 +831,66 @@ export default function CheckoutPage() {
                             <p className="text-[11px] font-extrabold text-brand-900 mt-0.5">
                               {formatPrice(item.price)}
                             </p>
+                            <div className="mt-2">
+                              {productCoupons[item._id] ? (
+                                <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-600">
+                                  <FiCheck size={11} />
+                                  <span>
+                                    {productCoupons[item._id].code} applied
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      removeProductCoupon(item._id)
+                                    }
+                                    className="ml-1 text-red-500 hover:text-red-700"
+                                    title="Remove product coupon"
+                                  >
+                                    <FiX size={12} />
+                                  </button>
+                                </div>
+                              ) : availableProductCoupons[item._id] ? (
+                                <div className="flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-100 rounded-lg px-2 py-1.5">
+                                  <div className="min-w-0">
+                                    <p className="text-[10px] font-extrabold text-emerald-800">
+                                      {availableProductCoupons[item._id].code}
+                                    </p>
+                                    <p className="text-[9px] text-emerald-600">
+                                      {availableProductCoupons[item._id]
+                                        .discountType === "percentage"
+                                        ? `${availableProductCoupons[item._id].discountValue}% OFF`
+                                        : `${formatPrice(availableProductCoupons[item._id].discountValue)} OFF`}
+                                    </p>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      applyProductCoupon(
+                                        item._id,
+                                        availableProductCoupons[item._id].code,
+                                        item.quantity,
+                                      )
+                                    }
+                                    disabled={
+                                      !!couponApplied ||
+                                      productCouponLoading[item._id]
+                                    }
+                                    className="text-[10px] font-bold text-emerald-700 disabled:opacity-50"
+                                  >
+                                    {productCouponLoading[item._id]
+                                      ? "..."
+                                      : "Apply"}
+                                  </button>
+                                </div>
+                              ) : null}
+                            </div>
                           </div>
-                          <p className="text-[11px] font-bold text-slate-900 shrink-0">
-                            {formatPrice(item.price * item.quantity)}
-                          </p>
+                          <div className="text-right shrink-0">
+                            <p className="text-[11px] font-bold text-slate-900">
+                              {formatPrice(item.price * item.quantity)}
+                            </p>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -805,9 +979,28 @@ export default function CheckoutPage() {
                         <span>−{formatPrice(couponApplied.discount)}</span>
                       </div>
                     )}
+                    {Object.entries(productCoupons).map(
+                      ([productId, coupon]) => {
+                        const product = cart.items.find(
+                          (item) => item._id === productId,
+                        );
+
+                        return (
+                          <div
+                            key={productId}
+                            className="flex justify-between text-emerald-600 font-bold"
+                          >
+                            <span className="truncate mr-2">
+                              {product?.name || "Product"} ({coupon.code})
+                            </span>
+                            <span>−{formatPrice(coupon.discount)}</span>
+                          </div>
+                        );
+                      },
+                    )}
                     <div className="flex justify-between text-[10px] text-slate-500">
                       <span>GST (incl.)</span>
-                      <span>{formatPrice(cart.gst)}</span>
+                      <span>{formatPrice(discountedGST)}</span>
                     </div>
                     <div className="flex justify-between font-black text-slate-900 border-t border-slate-100 pt-2 text-sm sm:text-base">
                       <span>Total Amount</span>
@@ -891,9 +1084,28 @@ export default function CheckoutPage() {
                         <span>−{formatPrice(couponApplied.discount)}</span>
                       </div>
                     )}
+                    {Object.entries(productCoupons).map(
+                      ([productId, coupon]) => {
+                        const product = cart.items.find(
+                          (item) => item._id === productId,
+                        );
+
+                        return (
+                          <div
+                            key={productId}
+                            className="flex justify-between text-emerald-600 font-bold"
+                          >
+                            <span className="truncate mr-2">
+                              {product?.name || "Product"} ({coupon.code})
+                            </span>
+                            <span>−{formatPrice(coupon.discount)}</span>
+                          </div>
+                        );
+                      },
+                    )}
                     <div className="flex justify-between text-[10px] text-slate-500">
                       <span>GST (incl.)</span>
-                      <span>{formatPrice(cart.gst)}</span>
+                      <span>{formatPrice(discountedGST)}</span>
                     </div>
                   </motion.div>
                 )}

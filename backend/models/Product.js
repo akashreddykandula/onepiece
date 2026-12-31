@@ -70,6 +70,30 @@ const productSchema = new mongoose.Schema(
     costPrice: { type: Number, default: 0, min: 0 },
     isOnSale: { type: Boolean, default: false },
 
+    // Product-specific coupon
+    productCoupon: {
+      enabled: { type: Boolean, default: false },
+      code: {
+        type: String,
+        trim: true,
+        uppercase: true,
+      },
+      discountType: {
+        type: String,
+        enum: ["percentage", "fixed"],
+        default: "percentage",
+      },
+      discountValue: {
+        type: Number,
+        default: 0,
+        min: 0,
+      },
+      expiryDate: {
+        type: Date,
+        default: null,
+      },
+    },
+
     // Physical attributes
     weight: { type: Number, default: 0 }, // grams
     dimensions: {

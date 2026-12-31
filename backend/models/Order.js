@@ -71,6 +71,7 @@ const orderSchema = new mongoose.Schema(
       shippingCost: { type: Number, default: 0 },
       discount: { type: Number, default: 0 },
       couponDiscount: { type: Number, default: 0 },
+      productCouponDiscount: { type: Number, default: 0 },
       gst: { type: Number, default: 0 },
       gstPercentage: { type: Number, default: 18 },
       total: { type: Number, required: true },
@@ -81,6 +82,31 @@ const orderSchema = new mongoose.Schema(
       discountAmount: Number,
       discountType: String,
     },
+
+    // Product-specific coupon discounts
+    productCoupons: [
+      {
+        product: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Product",
+          required: true,
+        },
+        code: {
+          type: String,
+          required: true,
+        },
+        discountAmount: {
+          type: Number,
+          required: true,
+          min: 0,
+        },
+        discountType: {
+          type: String,
+          enum: ["percentage", "fixed"],
+          required: true,
+        },
+      },
+    ],
 
     paymentInfo: {
       method: {

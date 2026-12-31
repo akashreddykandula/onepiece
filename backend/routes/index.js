@@ -79,6 +79,11 @@ categoryRouter.delete("/:id", ...admin, deleteCategory);
 // ─── Order Routes ─────────────────────────────────────────────────────────────
 const orderRouter = express.Router();
 orderRouter.post("/", optionalAuth, orderCtrl.createOrder);
+orderRouter.post(
+  "/validate-product-coupon",
+  optionalAuth,
+  orderCtrl.validateProductCoupon,
+);
 orderRouter.post("/track", orderCtrl.trackOrder);
 orderRouter.get("/my", protect, orderCtrl.getMyOrders);
 orderRouter.get("/admin/all", ...admin, orderCtrl.getAllOrders);

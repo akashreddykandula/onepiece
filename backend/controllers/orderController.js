@@ -11,6 +11,69 @@ const path = require("path");
 const fs = require("fs");
 const CustomPrintOrder = require("../models/CustomPrintOrder");
 
+// POST /api/orders/validate-product-coupon
+exports.validateProductCoupon = async (req, res, next) => {
+  try {
+    const { productId, code, quantity = 1 } = req.body;
+
+    if (
+      !productId ||
+      !code?.trim() ||
+      !Number.isInteger(Number(quantity)) ||
+      Number(quantity) < 1 ||
+      Number(quantity) > 100
+    ) {
+      return next(
+        new AppError("Product ID and coupon code are required.", 400),
+      );
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(productId)) {
+      return next(new AppError("Invalid product.", 400));
+    }
+
+    const product = await Product.findById(productId);
+
+    if (!product || !product.isActive) {
+      return next(new AppError("Product is unavailable.", 404));
+    }
+
+    const coupon = product.productCoupon;
+
+    if (!coupon?.enabled) {
+      return next(
+        new AppError("This product does not have an active coupon.", 400),
+      );
+    }
+
+    if (coupon.code !== code.trim().toUpperCase()) {
+      return next(new AppError("Invalid product coupon code.", 400));
+    }
+
+    if (coupon.expiryDate && new Date(coupon.expiryDate) < new Date()) {
+      return next(new AppError("This product coupon has expired.", 400));
+    }
+
+    const lineSubtotal = product.price * Number(quantity);
+
+    const discount =
+      coupon.discountType === "percentage"
+        ? (lineSubtotal * coupon.discountValue) / 100
+        : coupon.discountValue;
+
+    const finalDiscount = Math.min(discount, lineSubtotal);
+
+    res.json({
+      success: true,
+      discount: Math.round(finalDiscount * 100) / 100,
+      discountType: coupon.discountType,
+      code: coupon.code,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // POST /api/orders
 exports.createOrder = async (req, res, next) => {
   const {
@@ -18,6 +81,7 @@ exports.createOrder = async (req, res, next) => {
     shippingAddress,
     paymentMethod,
     couponCode,
+    productCouponCodes,
     guestInfo,
     notes,
   } = req.body;
@@ -26,16 +90,24 @@ exports.createOrder = async (req, res, next) => {
     return next(new AppError("No items in order.", 400));
   if (!shippingAddress)
     return next(new AppError("Shipping address is required.", 400));
+  if (couponCode && productCouponCodes?.length > 0) {
+    return next(
+      new AppError(
+        "You can use either a global coupon or product coupons, not both.",
+        400,
+      ),
+    );
+  }
 
   let subtotal = 0;
   const validatedItems = [];
   let hasFreeShipping = false;
+  let productCouponDiscount = 0;
+  const validatedProductCoupons = [];
 
   for (const item of items) {
     const product = await Product.findById(item.product);
-    if (product.freeShipping) {
-      hasFreeShipping = true;
-    }
+
     if (!product || !product.isActive) {
       return next(
         new AppError(
@@ -43,6 +115,10 @@ exports.createOrder = async (req, res, next) => {
           400,
         ),
       );
+    }
+
+    if (product.freeShipping) {
+      hasFreeShipping = true;
     }
 
     // Check stock
@@ -82,6 +158,46 @@ exports.createOrder = async (req, res, next) => {
       isCustomPrint: item.isCustomPrint || false,
       customPrint: item.customPrint,
     });
+    // Validate and calculate product-specific coupon
+    const requestedCoupon = productCouponCodes?.find(
+      (entry) => entry.product?.toString() === product._id.toString(),
+    );
+
+    if (requestedCoupon) {
+      const productCoupon = product.productCoupon;
+      const submittedCode = requestedCoupon.code?.trim().toUpperCase();
+
+      if (!productCoupon?.enabled || productCoupon.code !== submittedCode) {
+        return next(new AppError(`Invalid coupon for ${product.name}.`, 400));
+      }
+
+      if (
+        productCoupon.expiryDate &&
+        new Date(productCoupon.expiryDate) < new Date()
+      ) {
+        return next(
+          new AppError(`The coupon for ${product.name} has expired.`, 400),
+        );
+      }
+
+      const lineSubtotal = product.price * item.quantity;
+
+      const discount =
+        productCoupon.discountType === "percentage"
+          ? (lineSubtotal * productCoupon.discountValue) / 100
+          : productCoupon.discountValue;
+
+      const finalDiscount = Math.min(discount, lineSubtotal);
+
+      productCouponDiscount += finalDiscount;
+
+      validatedProductCoupons.push({
+        product: product._id,
+        code: productCoupon.code,
+        discountAmount: Math.round(finalDiscount * 100) / 100,
+        discountType: productCoupon.discountType,
+      });
+    }
   }
 
   // Calculate shipping
@@ -135,11 +251,13 @@ exports.createOrder = async (req, res, next) => {
   }
 
   // GST Calculation (18% inclusive/exclusive based on total taxable)
-  const taxableAmount = subtotal - couponDiscount;
+  const taxableAmount = subtotal - couponDiscount - productCouponDiscount;
   const gstPercentage = 18;
   const gst = Math.round(((taxableAmount * gstPercentage) / 118) * 100) / 100;
   const total =
-    Math.round((subtotal - couponDiscount + shippingCost) * 100) / 100;
+    Math.round(
+      (subtotal - couponDiscount - productCouponDiscount + shippingCost) * 100,
+    ) / 100;
 
   // Loyalty points earned
   const loyaltyPointsEarned = Math.floor(total / 10);
@@ -153,11 +271,13 @@ exports.createOrder = async (req, res, next) => {
       subtotal,
       shippingCost,
       couponDiscount,
+      productCouponDiscount,
       gst,
       gstPercentage,
       total,
     },
     coupon: couponData,
+    productCoupons: validatedProductCoupons,
     paymentInfo: { method: paymentMethod || "razorpay" },
     notes,
     loyaltyPointsEarned,

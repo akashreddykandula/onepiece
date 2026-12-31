@@ -89,6 +89,8 @@ export const authAPI = {
 
 export const orderAPI = {
   create: (data) => api.post("/orders", data),
+  validateProductCoupon: (data) =>
+    api.post("/orders/validate-product-coupon", data),
   getAll: (params) => api.get("/orders/my", { params }),
   getOne: (id) => api.get(`/orders/${id}`),
   track: (data) => api.post("/orders/track", data),

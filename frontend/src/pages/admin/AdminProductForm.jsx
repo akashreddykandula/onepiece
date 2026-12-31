@@ -105,6 +105,19 @@ export default function AdminProductForm() {
         metaTitle: product.metaTitle,
         metaDescription: product.metaDescription,
         lowStockThreshold: product.lowStockThreshold || 5,
+
+        // Product Coupon
+        productCoupon: {
+          enabled: product.productCoupon?.enabled || false,
+          code: product.productCoupon?.code || "",
+          discountType: product.productCoupon?.discountType || "percentage",
+          discountValue: product.productCoupon?.discountValue || 0,
+          expiryDate: product.productCoupon?.expiryDate
+            ? new Date(product.productCoupon.expiryDate)
+                .toISOString()
+                .slice(0, 10)
+            : "",
+        },
       });
 
       setImages(product.images || []);
@@ -263,6 +276,8 @@ export default function AdminProductForm() {
     );
 
   const onSubmit = (data) => {
+    const coupon = data.productCoupon || {};
+
     mutation.mutate({
       ...data,
       images,
@@ -271,6 +286,13 @@ export default function AdminProductForm() {
       price: Number(data.price),
       comparePrice: Number(data.comparePrice) || 0,
       stock: Number(data.stock) || 0,
+      productCoupon: {
+        enabled: Boolean(coupon.enabled),
+        code: coupon.code?.trim().toUpperCase() || "",
+        discountType: coupon.discountType || "percentage",
+        discountValue: Number(coupon.discountValue) || 0,
+        expiryDate: coupon.expiryDate || null,
+      },
     });
   };
 
@@ -535,7 +557,116 @@ export default function AdminProductForm() {
                 </div>
               </div>
             </div>
+            {/* Product Coupon */}
+            <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                <div className="flex items-center gap-2">
+                  <FiTag className="text-brand-600" size={18} />
+                  <div>
+                    <h2 className="font-semibold text-gray-900">
+                      Product Coupon
+                    </h2>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Create a discount code specifically for this product.
+                    </p>
+                  </div>
+                </div>
 
+                <label className="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    {...register("productCoupon.enabled")}
+                    className="w-4 h-4 accent-brand-800"
+                  />
+                  Enable
+                </label>
+              </div>
+
+              {watch("productCoupon.enabled") && (
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+                      Coupon Code
+                    </label>
+                    <input
+                      {...register("productCoupon.code", {
+                        setValueAs: (value) => value?.trim().toUpperCase(),
+                      })}
+                      type="text"
+                      placeholder="e.g. ONEPIECE20"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 text-sm uppercase focus:bg-white focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none"
+                    />
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+                        Discount Type
+                      </label>
+                      <select
+                        {...register("productCoupon.discountType")}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 text-sm focus:bg-white focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none"
+                      >
+                        <option value="percentage">Percentage (%)</option>
+                        <option value="fixed">Fixed Amount (₹)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+                        Discount Value
+                      </label>
+                      <input
+                        {...register("productCoupon.discountValue", {
+                          valueAsNumber: true,
+                          min: 0,
+                          validate: (value) => {
+                            if (!watch("productCoupon.enabled")) return true;
+                            if (!Number.isFinite(value) || value <= 0)
+                              return "Enter a valid discount";
+                            if (
+                              watch("productCoupon.discountType") ===
+                                "percentage" &&
+                              value > 100
+                            )
+                              return "Percentage cannot exceed 100";
+                            return true;
+                          },
+                        })}
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="20"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 text-sm focus:bg-white focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+                      Coupon Expiry Date
+                    </label>
+                    <input
+                      {...register("productCoupon.expiryDate")}
+                      type="date"
+                      min={new Date().toLocaleDateString("en-CA")}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 text-sm focus:bg-white focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none"
+                    />
+                  </div>
+
+                  {errors.productCoupon?.discountValue && (
+                    <p className="text-xs text-red-500">
+                      {errors.productCoupon.discountValue.message}
+                    </p>
+                  )}
+
+                  <p className="text-xs text-gray-500">
+                    This coupon is intended to apply only to this product.
+                    Checkout validation will be implemented separately.
+                  </p>
+                </div>
+              )}
+            </div>
             {/* Product Media */}
             <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
