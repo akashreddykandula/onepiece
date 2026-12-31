@@ -23,13 +23,15 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status;
-    const message = error.response?.data?.message;
 
     if (status === 401) {
       localStorage.removeItem("op_token");
       localStorage.removeItem("op_user");
+
       if (!window.location.pathname.includes("/login")) {
-        window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+        window.location.href = `/login?redirect=${encodeURIComponent(
+          window.location.pathname,
+        )}`;
       }
     }
 
@@ -47,7 +49,8 @@ api.interceptors.response.use(
 
 export default api;
 
-// ─── API helpers ──────────────────────────────────────────────────────────────
+// ─── Product API ───────────────────────────────────────────────
+
 export const productAPI = {
   getAll: (params) => api.get("/products", { params }),
   getOne: (slug) => api.get(`/products/${slug}`),
@@ -60,7 +63,7 @@ export const productAPI = {
   getSuggestions: (q) =>
     api.get("/products/search/suggestions", { params: { q } }),
   getRelated: (id) => api.get(`/products/${id}/related`),
-  // Admin
+
   // Admin
   getAllAdmin: (p) => api.get("/products/admin/all", { params: p }),
   getOneAdmin: (id) => api.get(`/products/admin/${id}`),
@@ -69,6 +72,8 @@ export const productAPI = {
   remove: (id) => api.delete(`/products/${id}`),
   updateStock: (id, d) => api.patch(`/products/${id}/stock`, d),
 };
+
+// ─── Authentication API ────────────────────────────────────────
 
 export const authAPI = {
   register: (data) => api.post("/auth/register", data),
@@ -87,6 +92,8 @@ export const authAPI = {
   addRecentlyViewed: (id) => api.post(`/auth/recently-viewed/${id}`),
 };
 
+// ─── Order API ─────────────────────────────────────────────────
+
 export const orderAPI = {
   create: (data) => api.post("/orders", data),
   validateProductCoupon: (data) =>
@@ -99,10 +106,13 @@ export const orderAPI = {
     api.get(`/orders/${id}/invoice`, {
       responseType: "blob",
     }),
+
   // Admin
   getAllAdmin: (p) => api.get("/orders/admin/all", { params: p }),
   updateStatus: (id, d) => api.put(`/orders/${id}/status`, d),
 };
+
+// ─── Payment API ───────────────────────────────────────────────
 
 export const paymentAPI = {
   createOrder: (id) => api.post("/payments/create-order", { orderId: id }),
@@ -110,6 +120,8 @@ export const paymentAPI = {
   verify: (data) => api.post("/payments/verify", data),
   failed: (id) => api.post("/payments/failed", { orderId: id }),
 };
+
+// ─── Category API ──────────────────────────────────────────────
 
 export const categoryAPI = {
   getAll: (p) => api.get("/categories", { params: p }),
@@ -119,16 +131,21 @@ export const categoryAPI = {
   remove: (id) => api.delete(`/categories/${id}`),
 };
 
+// ─── Review API ────────────────────────────────────────────────
+
 export const reviewAPI = {
   getForProduct: (id, p) => api.get(`/reviews/product/${id}`, { params: p }),
   create: (data) => api.post("/reviews", data),
   markHelpful: (id) => api.post(`/reviews/${id}/helpful`),
+
   // Admin
   getAll: (p) => api.get("/reviews/admin/all", { params: p }),
   approve: (id, v) => api.patch(`/reviews/${id}/approve`, { isApproved: v }),
   reply: (id, c) => api.put(`/reviews/${id}/reply`, { comment: c }),
   remove: (id) => api.delete(`/reviews/${id}`),
 };
+
+// ─── Coupon API ────────────────────────────────────────────────
 
 export const couponAPI = {
   validate: (code, subtotal) =>
@@ -139,6 +156,8 @@ export const couponAPI = {
   remove: (id) => api.delete(`/coupons/${id}`),
 };
 
+// ─── Banner API ────────────────────────────────────────────────
+
 export const bannerAPI = {
   getAll: (p) => api.get("/banners", { params: p }),
   getAllAdmin: () => api.get("/banners/admin/all"),
@@ -147,17 +166,23 @@ export const bannerAPI = {
   remove: (id) => api.delete(`/banners/${id}`),
 };
 
+// ─── Upload API ────────────────────────────────────────────────
+
 export const uploadAPI = {
   images: (formData, folder) =>
     api.post(`/upload/images?folder=${folder}`, formData, {
       headers: { "Content-Type": "multipart/form-data" },
     }),
+
   single: (formData, folder) =>
     api.post(`/upload/single?folder=${folder}`, formData, {
       headers: { "Content-Type": "multipart/form-data" },
     }),
+
   remove: (publicId) => api.delete("/upload/image", { data: { publicId } }),
 };
+
+// ─── Return API ────────────────────────────────────────────────
 
 export const returnAPI = {
   create: (d) => api.post("/returns", d),
@@ -166,6 +191,9 @@ export const returnAPI = {
   updateStatus: (id, d) => api.put(`/returns/${id}/status`, d),
   getById: (id) => api.get(`/returns/admin/${id}`),
 };
+
+// ─── Custom Print API ──────────────────────────────────────────
+
 export const customPrintAPI = {
   create: (formData) =>
     api.post("/custom-print", formData, {
@@ -181,48 +209,64 @@ export const customPrintAPI = {
   getAll: () => api.get("/custom-print/admin/all"),
 
   updateStatus: (id, data) => api.put(`/custom-print/admin/${id}/status`, data),
+
+  // Upload multiple designer preview images
   uploadPreview: (id, formData) =>
     api.put(`/custom-print/admin/${id}/preview`, formData, {
       headers: {
-        "Content-Type": "multipart/form-data",
+        "Content-Type": undefined,
       },
     }),
-
+  // Upload proof image
   uploadProof: (id, formData) =>
-    api.put(`/custom-print/admin/${id}/proof`, formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    }),
+    api.put(`/custom-print/admin/${id}/proof`, formData),
 
+  // Customer approval
   approve: (id, decision, feedback = "") =>
     api.put(`/custom-print/${id}/decision`, {
       decision,
       feedback,
     }),
+
+  // Remove legacy single preview
   removePreview: (id) => api.delete(`/custom-print/admin/${id}/preview`),
+
+  // Remove individual preview image
+  removePreviewImage: (id, previewId) =>
+    api.delete(`/custom-print/admin/${id}/preview/${previewId}`),
 };
+
+// ─── Notification API ──────────────────────────────────────────
 
 export const notificationAPI = {
   getAll: () => api.get("/notifications"),
   markRead: (ids) => api.put("/notifications/mark-read", { ids }),
 };
 
+// ─── Analytics API ─────────────────────────────────────────────
+
 export const analyticsAPI = {
   getDashboard: () => api.get("/analytics/dashboard"),
   getSales: (p) => api.get("/analytics/sales", { params: p }),
 };
+
+// ─── CMS API ───────────────────────────────────────────────────
 
 export const cmsAPI = {
   getPage: (slug) => api.get(`/cms/${slug}`),
   getAllAdmin: () => api.get("/cms"),
   upsert: (slug, d) => api.put(`/cms/${slug}`, d),
 };
+
+// ─── Visitor API ───────────────────────────────────────────────
+
 export const visitorAPI = {
   register: (visitorId) => api.post("/visitors/register", { visitorId }),
-
   getCount: () => api.get("/visitors/count"),
 };
+
+// ─── Newsletter API ────────────────────────────────────────────
+
 export const newsletterAPI = {
   subscribe: (email) => api.post("/newsletter/subscribe", { email }),
 };

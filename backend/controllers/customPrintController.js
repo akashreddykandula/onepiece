@@ -239,26 +239,42 @@ exports.uploadProof = async (req, res) => {
 exports.uploadPreview = async (req, res) => {
   try {
     const order = await CustomPrintOrder.findById(req.params.id);
+
     if (!order) {
       return res.status(404).json({
         success: false,
         message: "Order not found",
       });
     }
-    if (!req.file) {
+
+    if (!req.files || req.files.length === 0) {
       return res.status(400).json({
         success: false,
-        message: "Please upload a preview image",
+        message: "Please upload at least one preview image",
       });
     }
-    const uploaded = await uploadToCloudinary(req.file.buffer, {
-      folder: "custom-print/previews",
-    });
-    order.previewImage = {
-      url: uploaded.secure_url,
-      publicId: uploaded.public_id,
-    };
+
+    // Upload all selected images to Cloudinary
+    const uploadedImages = await Promise.all(
+      req.files.map(async (file) => {
+        const uploaded = await uploadToCloudinary(file.buffer, {
+          folder: "custom-print/previews",
+        });
+
+        return {
+          url: uploaded.secure_url,
+          publicId: uploaded.public_id,
+          fileName: file.originalname,
+          uploadedAt: new Date(),
+        };
+      }),
+    );
+
+    // Append new images without deleting existing previews
+    order.previewImages = [...(order.previewImages || []), ...uploadedImages];
+
     order.status = "Waiting Approval";
+
     await order.save();
 
     getIO().emit("customPrintUpdated", {
@@ -268,19 +284,20 @@ exports.uploadPreview = async (req, res) => {
       customerDecision: order.customerDecision,
     });
 
-    // --- Notify Customer Preview is Ready ---
-    emailService.sendCustomPrintPreviewUploaded(order).catch(console.error);
+    // Notify customer that preview is ready
+    emailService.sendCustomPrintPreviewUploaded(order).catch((err) => {
+      console.error("Customer preview email failed:", err);
+    });
 
-    emailService
-      .sendAdminCustomPrintStatusUpdate(order, "Waiting Approval")
-      .catch(console.error);
-
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
+      message: `${uploadedImages.length} preview image(s) uploaded successfully`,
       data: order,
     });
   } catch (err) {
-    res.status(500).json({
+    console.error("UPLOAD PREVIEW ERROR:", err);
+
+    return res.status(500).json({
       success: false,
       message: err.message,
     });
@@ -290,16 +307,41 @@ exports.uploadPreview = async (req, res) => {
 exports.removePreview = async (req, res) => {
   try {
     const order = await CustomPrintOrder.findById(req.params.id);
+
     if (!order) {
       return res.status(404).json({
         success: false,
         message: "Order not found",
       });
     }
-    if (order.previewImage?.publicId) {
-      await deleteFromCloudinary(order.previewImage.publicId);
+
+    const { previewId } = req.params;
+
+    // Delete an individual preview image
+    if (previewId) {
+      const image = order.previewImages.id(previewId);
+
+      if (!image) {
+        return res.status(404).json({
+          success: false,
+          message: "Preview image not found",
+        });
+      }
+
+      if (image.publicId) {
+        await deleteFromCloudinary(image.publicId);
+      }
+
+      image.deleteOne();
+    } else {
+      // Legacy: remove the old single preview image
+      if (order.previewImage?.publicId) {
+        await deleteFromCloudinary(order.previewImage.publicId);
+      }
+
+      order.previewImage = undefined;
     }
-    order.previewImage = undefined;
+
     await order.save();
 
     getIO().emit("customPrintUpdated", {
@@ -309,12 +351,15 @@ exports.removePreview = async (req, res) => {
       customerDecision: order.customerDecision,
     });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
+      message: "Preview removed successfully",
       data: order,
     });
   } catch (err) {
-    res.status(500).json({
+    console.error("REMOVE PREVIEW ERROR:", err);
+
+    return res.status(500).json({
       success: false,
       message: err.message,
     });

@@ -13,6 +13,8 @@ import {
   FiCreditCard,
   FiMessageSquare,
   FiPackage,
+  FiDownload,
+  FiMaximize2,
 } from "react-icons/fi";
 import { formatDate } from "@utils/helpers";
 
@@ -34,6 +36,7 @@ export default function MyCustomPrintOrders({ orders = [] }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [feedbackMap, setFeedbackMap] = useState({});
+  const [activePreview, setActivePreview] = useState(null);
 
   const handleFeedbackChange = (orderId, value) => {
     setFeedbackMap((prev) => ({ ...prev, [orderId]: value }));
@@ -122,6 +125,49 @@ export default function MyCustomPrintOrders({ orders = [] }) {
 
   return (
     <>
+      {activePreview && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm"
+          onClick={() => setActivePreview(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Designer preview image"
+        >
+          <button
+            type="button"
+            onClick={() => setActivePreview(null)}
+            className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+            aria-label="Close image preview"
+          >
+            <FiX size={24} />
+          </button>
+          <div
+            className="flex max-h-[90vh] max-w-6xl flex-col items-center"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <img
+              src={activePreview.url}
+              alt={activePreview.fileName || "Designer Preview"}
+              className="max-h-[82vh] max-w-full rounded-lg object-contain"
+            />
+            <div className="mt-3 flex items-center gap-3 text-sm text-white">
+              <span className="max-w-[60vw] truncate">
+                {activePreview.fileName}
+              </span>
+              <a
+                href={activePreview.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                download={activePreview.fileName || "designer-preview"}
+                className="inline-flex items-center gap-1 text-blue-200 hover:text-white"
+              >
+                <FiDownload size={15} /> Open / Download
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Helmet>
         <title>My Orders | ONE PIECE</title>
       </Helmet>
@@ -256,40 +302,163 @@ export default function MyCustomPrintOrders({ orders = [] }) {
                         </div>
                       )}
 
-                      {/* Previews Grid */}
+                      {/* Designer Previews and Final Proof */}
                       <div className="grid sm:grid-cols-2 gap-3 sm:gap-4 pt-1">
-                        {/* Designer Preview */}
-                        {order.previewImage?.url && (
-                          <div className="space-y-1">
-                            <span className="text-xs font-medium text-gray-700 block">
-                              Designer Preview
-                            </span>
-                            <div className="w-full h-44 sm:h-48 rounded-lg border border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center p-2">
-                              <img
-                                src={order.previewImage.url}
-                                alt="Designer Preview"
-                                className="max-h-full max-w-full object-contain"
-                              />
+                        {(() => {
+                          // Support both the new multi-image field and older orders.
+                          const designerPreviews = Array.isArray(
+                            order.previewImages,
+                          )
+                            ? order.previewImages.filter(
+                                (preview) => preview?.url,
+                              )
+                            : [];
+                          const previewsToShow = designerPreviews.length
+                            ? designerPreviews
+                            : order.previewImage?.url
+                              ? [order.previewImage]
+                              : [];
+
+                          return previewsToShow.length > 0 ? (
+                            <div className="space-y-2 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-gray-700">
+                                  Designer Previews
+                                </span>
+                                <span className="text-[10px] font-semibold rounded-full bg-blue-50 text-blue-700 px-2 py-1">
+                                  {previewsToShow.length}{" "}
+                                  {previewsToShow.length === 1
+                                    ? "image"
+                                    : "images"}
+                                </span>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2">
+                                {previewsToShow.map((preview, index) => {
+                                  const fileName =
+                                    preview.fileName ||
+                                    `Designer Preview ${index + 1}`;
+                                  return (
+                                    <div
+                                      key={
+                                        preview._id ||
+                                        preview.publicId ||
+                                        `${order._id}-preview-${index}`
+                                      }
+                                      className="min-w-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-50"
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setActivePreview({
+                                            url: preview.url,
+                                            fileName,
+                                          })
+                                        }
+                                        className="flex h-36 w-full items-center justify-center p-2 sm:h-40"
+                                        aria-label={`View ${fileName} full size`}
+                                      >
+                                        <img
+                                          src={preview.url}
+                                          alt={fileName}
+                                          loading="lazy"
+                                          className="max-h-full max-w-full object-contain"
+                                          onError={(event) => {
+                                            event.currentTarget.style.visibility =
+                                              "hidden";
+                                          }}
+                                        />
+                                      </button>
+
+                                      <div className="flex items-center justify-between gap-2 border-t border-gray-200 px-2 py-2">
+                                        <span
+                                          className="min-w-0 truncate text-[10px] text-gray-500"
+                                          title={fileName}
+                                        >
+                                          {fileName}
+                                        </span>
+                                        <div className="flex shrink-0 items-center gap-2">
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setActivePreview({
+                                                url: preview.url,
+                                                fileName,
+                                              })
+                                            }
+                                            className="text-brand-600 hover:text-brand-800"
+                                            title="View full image"
+                                            aria-label={`View ${fileName}`}
+                                          >
+                                            <FiMaximize2 size={14} />
+                                          </button>
+                                          <a
+                                            href={preview.url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            download={fileName}
+                                            className="text-brand-600 hover:text-brand-800"
+                                            title="Open or download preview"
+                                            aria-label={`Open or download ${fileName}`}
+                                          >
+                                            <FiDownload size={14} />
+                                          </a>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+
+                              <p className="text-[10px] sm:text-[11px] text-gray-400">
+                                Please review all designs carefully before
+                                approving.
+                              </p>
                             </div>
-                            <p className="text-[10px] sm:text-[11px] text-gray-400">
-                              Please review carefully before approving.
-                            </p>
-                          </div>
-                        )}
+                          ) : (
+                            <div className="rounded-lg border border-dashed border-gray-200 bg-gray-50/70 p-3">
+                              <span className="text-xs font-medium text-gray-700 block">
+                                Designer Previews
+                              </span>
+                              <p className="mt-1 text-[11px] text-gray-500">
+                                Your designer has not uploaded a preview yet.
+                              </p>
+                            </div>
+                          );
+                        })()}
 
                         {/* Final Proof */}
                         {order.proofImage?.url && (
-                          <div className="space-y-1">
+                          <div className="space-y-1 min-w-0">
                             <span className="text-xs font-medium text-gray-700 block">
                               Final Proof
                             </span>
-                            <div className="w-full h-44 sm:h-48 rounded-lg border border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center p-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActivePreview({
+                                  url: order.proofImage.url,
+                                  fileName: "Final Proof",
+                                })
+                              }
+                              className="w-full h-44 sm:h-48 rounded-lg border border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center p-2"
+                              aria-label="View final proof full size"
+                            >
                               <img
                                 src={order.proofImage.url}
                                 alt="Final Proof"
+                                loading="lazy"
                                 className="max-h-full max-w-full object-contain"
                               />
-                            </div>
+                            </button>
+                            <a
+                              href={order.proofImage.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] text-brand-600 hover:underline"
+                            >
+                              <FiDownload size={12} /> Open final proof
+                            </a>
                           </div>
                         )}
                       </div>

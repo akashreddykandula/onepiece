@@ -37,9 +37,10 @@ router.put("/admin/:id/status", ...admin, updateStatus);
 router.put(
   "/admin/:id/preview",
   ...admin,
-  upload.single("preview"),
+  upload.array("previews", 10),
   uploadPreview,
 );
+router.delete("/admin/:id/preview/:previewId", ...admin, removePreview);
 router.put("/admin/:id/proof", ...admin, upload.single("proof"), uploadProof);
 router.delete("/admin/:id/preview", ...admin, removePreview);
 

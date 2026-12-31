@@ -75,6 +75,29 @@ const customPrintOrderSchema = new mongoose.Schema(
         fileName: { type: String },
       },
     ],
+    // Multiple designer preview images
+    previewImages: [
+      {
+        url: {
+          type: String,
+          required: true,
+        },
+        publicId: {
+          type: String,
+          required: true,
+        },
+        fileName: {
+          type: String,
+          default: "",
+        },
+        uploadedAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
+
+    // Legacy field for backward compatibility
     previewImage: {
       url: String,
       publicId: String,

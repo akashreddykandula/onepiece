@@ -114,8 +114,10 @@ export default function AdminPrintJobs() {
       qc.invalidateQueries({ queryKey: ["custom-print-orders"] });
       toast.success("Preview uploaded successfully");
     },
-    onError: () => {
-      toast.error("Failed to upload preview");
+    onError: (error) => {
+      console.error("Preview upload error:", error.response?.data || error);
+
+      toast.error(error.response?.data?.message || "Failed to upload preview");
     },
   });
 
@@ -134,20 +136,46 @@ export default function AdminPrintJobs() {
   });
 
   // Handle automatic file upload when selected
+
   const handlePreviewFileChange = (e) => {
-    const file = e.target.files[0];
-    if (!file || !selected) return;
+    const files = Array.from(e.target.files || []);
+
+    if (!files.length || !selected) return;
+
+    if (files.length > 10) {
+      toast.error("Maximum 10 images allowed at once");
+      e.target.value = "";
+      return;
+    }
+
+    const invalidFile = files.find((file) => !file.type.startsWith("image/"));
+
+    if (invalidFile) {
+      toast.error("Please select only image files");
+      e.target.value = "";
+      return;
+    }
+
+    const oversizedFile = files.find((file) => file.size > 15 * 1024 * 1024);
+
+    if (oversizedFile) {
+      toast.error("Each image must be 15 MB or smaller");
+      e.target.value = "";
+      return;
+    }
 
     const formData = new FormData();
-    formData.append("preview", file);
+
+    files.forEach((file) => {
+      formData.append("previews", file);
+    });
 
     uploadPreviewMutation.mutate({
       id: selected._id,
       formData,
     });
 
-    // Reset file input value
-    e.target.value = null;
+    e.target.value = "";
   };
 
   const allJobs = data || [];
@@ -541,29 +569,105 @@ export default function AdminPrintJobs() {
                 </div>
               )}
 
-              {/* Designer Preview Output */}
-              {selected.previewImage?.url && (
-                <div className="space-y-2">
+              {/* Designer Preview Gallery */}
+              {(selected.previewImages?.length > 0 ||
+                selected.previewImage?.url) && (
+                <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-bold text-gray-800 flex items-center gap-1.5">
-                      <FiEye size={15} /> Designer Preview
+                      <FiEye size={15} /> Designer Previews
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => removePreviewMutation.mutate(selected._id)}
-                      disabled={removePreviewMutation.isPending}
-                      className="text-xs text-red-600 hover:text-red-700 hover:underline flex items-center gap-1 font-medium transition-colors"
-                    >
-                      <FiTrash2 size={12} /> Remove Preview
-                    </button>
+                    <span className="text-xs bg-brand-50 text-brand-700 px-2 py-1 rounded-lg font-semibold">
+                      {selected.previewImages?.length || 1} Images
+                    </span>
                   </div>
 
-                  <div className="rounded-2xl overflow-hidden border border-gray-200/80 bg-gray-50 shadow-2xs relative">
-                    <img
-                      src={selected.previewImage.url}
-                      alt="Designer Preview"
-                      className="w-full object-contain max-h-64 bg-gray-50"
-                    />
+                  <div className="grid grid-cols-2 gap-3">
+                    {(selected.previewImages?.length
+                      ? selected.previewImages
+                      : [selected.previewImage]
+                    ).map((preview, index) => (
+                      <div
+                        key={preview._id || index}
+                        className="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50"
+                      >
+                        <img
+                          src={preview.url}
+                          alt={preview.fileName || `Preview ${index + 1}`}
+                          className="w-full h-40 object-contain"
+                        />
+
+                        <div className="p-2 flex items-center justify-between gap-2">
+                          <span className="text-xs text-gray-600 truncate">
+                            {preview.fileName || `Preview ${index + 1}`}
+                          </span>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewImage({
+                                  url: preview.url,
+                                  name:
+                                    preview.fileName || `Preview ${index + 1}`,
+                                })
+                              }
+                              className="text-brand-600 hover:text-brand-800"
+                              title="View preview"
+                            >
+                              <FiMaximize2 size={15} />
+                            </button>
+
+                            <a
+                              href={preview.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-brand-600 hover:text-brand-800"
+                              title="Open original"
+                            >
+                              <FiDownload size={15} />
+                            </a>
+
+                            {preview._id && (
+                              <button
+                                type="button"
+                                disabled={removePreviewMutation.isPending}
+                                onClick={() => {
+                                  if (
+                                    !window.confirm(
+                                      "Delete this preview image?",
+                                    )
+                                  )
+                                    return;
+
+                                  customPrintAPI
+                                    .removePreviewImage(
+                                      selected._id,
+                                      preview._id,
+                                    )
+                                    .then(() => {
+                                      qc.invalidateQueries({
+                                        queryKey: ["custom-print-orders"],
+                                      });
+                                      toast.success("Preview removed");
+                                    })
+                                    .catch((error) => {
+                                      toast.error(
+                                        error.response?.data?.message ||
+                                          "Failed to remove preview",
+                                      );
+                                    });
+                                }}
+                                className="text-red-500 hover:text-red-700"
+                                title="Delete preview"
+                              >
+                                <FiTrash2 size={15} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
@@ -571,18 +675,19 @@ export default function AdminPrintJobs() {
               {/* Instant Auto-Upload Preview File Input */}
               <div className="space-y-3 pt-2">
                 <label className="block text-sm font-bold text-gray-800">
-                  {selected.previewImage?.url
-                    ? "Change Designer Preview"
-                    : "Upload Designer Preview"}
+                  {selected.previewImages?.length || selected.previewImage?.url
+                    ? "Add More Designer Previews"
+                    : "Upload Designer Previews"}
                 </label>
 
                 <div className="relative flex items-center">
                   <input
                     type="file"
                     accept="image/*"
+                    multiple
                     disabled={uploadPreviewMutation.isPending}
                     onChange={handlePreviewFileChange}
-                    className="w-full text-xs text-gray-500 border border-gray-200 rounded-xl p-2.5 file:mr-3 file:py-1.5 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 transition-all bg-gray-50/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full text-xs text-gray-500 border border-gray-200 rounded-xl p-2.5"
                   />
                 </div>
                 {uploadPreviewMutation.isPending && (
