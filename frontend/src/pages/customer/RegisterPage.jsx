@@ -210,7 +210,7 @@ export function RegisterPage() {
                 {/* Phone Field */}
                 <div>
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block mb-1">
-                    Phone Number
+                    Phone Number *
                   </label>
                   <div className="relative">
                     <FiPhone
