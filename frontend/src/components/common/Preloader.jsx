@@ -39,44 +39,40 @@ export default function Preloader() {
     };
   }, [dispatch]);
 
-  // Stagger Container
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.08,
-        delayChildren: 0.2,
-      },
-    },
-  };
+  const ease = [0.16, 1, 0.3, 1];
 
-  // Ultra-Smooth 3D Cinematic Letter Variant
-  const letter3DVariants = {
-    hidden: {
-      rotateX: -90,
-      rotateY: 30,
-      z: -200,
-      opacity: 0,
-      filter: "blur(10px)",
-      scale: 0.8,
-    },
-    visible: {
-      rotateX: 0,
-      rotateY: 0,
-      z: 0,
-      opacity: 1,
-      filter: "blur(0px)",
-      scale: 1,
-      transition: {
-        duration: 1.2,
-        ease: [0.16, 1, 0.3, 1], // Custom luxury cubic-bezier
-      },
-    },
-  };
+  // Letters rise out of a mask, one after another
+  const word = (text, delay, className) => (
+    <div aria-hidden="true" className="flex justify-center overflow-hidden">
+      {text.split("").map((char, i) => (
+        <motion.span
+          key={i}
+          initial={{ y: "110%", rotate: 8 }}
+          animate={{ y: "0%", rotate: 0 }}
+          transition={{ delay: delay + i * 0.07, duration: 1.1, ease }}
+          className={`inline-block px-[0.02em] transform-gpu ${className}`}
+        >
+          {char}
+        </motion.span>
+      ))}
+    </div>
+  );
 
-  const textOne = "ONE".split("");
-  const textPiece = "PIECE".split("");
+  const fadeIn = (delay, y = 0) => ({
+    initial: { opacity: 0, y },
+    animate: { opacity: 1, y: 0 },
+    transition: { delay, duration: 0.9, ease },
+  });
+
+  // Boutique-doorway arch (outer + inner hairline)
+  const arches = [
+    { d: "M8 520 V200 A192 192 0 0 1 392 200 V520", opacity: 0.7, delay: 0.1 },
+    {
+      d: "M22 520 V200 A178 178 0 0 1 378 200 V520",
+      opacity: 0.25,
+      delay: 0.3,
+    },
+  ];
 
   return (
     <AnimatePresence>
@@ -88,169 +84,141 @@ export default function Preloader() {
             clipPath: "inset(0% 0% 100% 0%)",
             transition: { duration: 0.9, ease: [0.76, 0, 0.24, 1] },
           }}
-          className="fixed inset-0 z-[9999] flex flex-col items-center justify-between py-12 px-8 bg-[#05070c] overflow-hidden select-none"
-          style={{
-            WebkitBackfaceVisibility: "hidden",
-            backfaceVisibility: "hidden",
-          }}
+          className="fixed inset-0 z-[9999] flex flex-col items-center justify-between gap-4 py-8 px-6 bg-[#0b0a0d] overflow-hidden select-none"
         >
-          {/* Dynamic Ambient Background & Light Effects */}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            {/* Glow Orbs */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-brand-500/10 rounded-full blur-[120px] transform-gpu" />
-            <div className="absolute -top-32 -left-32 w-96 h-96 bg-blue-600/10 rounded-full blur-[100px] transform-gpu" />
-
-            {/* Light Flare Sweep Across Center */}
+          {/* Soft spotlight */}
+          <div className="absolute inset-0 pointer-events-none">
             <motion.div
-              initial={{ opacity: 0, x: "-100%" }}
-              animate={{ opacity: [0, 0.5, 0], x: "100%" }}
-              transition={{ duration: 2.2, delay: 0.8, ease: "easeInOut" }}
-              className="absolute top-1/2 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-white to-transparent blur-[1px] transform-gpu"
+              initial={{ opacity: 0, scale: 0.7 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 2.4, ease }}
+              className="absolute inset-0 transform-gpu"
+              style={{
+                background:
+                  "radial-gradient(ellipse 55% 50% at 50% 42%, rgba(255,236,214,0.11), transparent 70%)",
+              }}
             />
-          </div>
-
-          {/* Architectural Grid Lines */}
-          <div className="absolute inset-0 pointer-events-none opacity-[0.07]">
-            {[...Array(6)].map((_, i) => (
-              <motion.div
-                key={i}
-                className="absolute top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-white to-transparent transform-gpu"
-                style={{ left: `${(i + 1) * 16.66}%` }}
-                initial={{ scaleY: 0 }}
-                animate={{ scaleY: 1 }}
-                transition={{
-                  delay: i * 0.06,
-                  duration: 1.2,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-              />
-            ))}
+            <div className="absolute -bottom-40 left-1/2 -translate-x-1/2 w-[700px] h-[320px] rounded-full bg-brand-500/20 blur-[120px]" />
           </div>
 
           {/* Top Bar */}
-          <div className="w-full max-w-7xl flex justify-between items-center text-white/40 text-[10px] font-mono tracking-[0.3em] uppercase z-10">
-            <motion.span
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-            >
-              ONE PIECE FASHIONS
-            </motion.span>
-            <motion.span
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-            >
-              Collection 2026
-            </motion.span>
-          </div>
-
-          {/* Main 3D Logo Centerpiece */}
-          <div
-            className="relative z-10 text-center my-auto"
-            style={{ perspective: "1000px" }}
+          <motion.div
+            {...fadeIn(0.2, -10)}
+            className="relative w-full max-w-7xl flex justify-between items-center text-white/45 text-[10px] tracking-[0.35em] uppercase"
           >
-            <motion.div
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              className="flex flex-col items-center"
+            <span>ONE PIECE FASHIONS</span>
+            <span>Collection 2026</span>
+          </motion.div>
+
+          {/* Centerpiece */}
+          <div
+            className="relative flex items-center justify-center shrink-0"
+            style={{
+              width: "min(88vw, 48vh, 440px)",
+              aspectRatio: "400 / 520",
+              containerType: "inline-size",
+            }}
+          >
+            <svg
+              viewBox="0 0 400 520"
+              fill="none"
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full text-brand-200"
               style={{
-                transformStyle: "preserve-3d",
-                WebkitTransformStyle: "preserve-3d",
+                maskImage: "linear-gradient(to bottom, black 65%, transparent)",
+                WebkitMaskImage:
+                  "linear-gradient(to bottom, black 65%, transparent)",
               }}
             >
-              {/* "ONE" - Metallic White 3D Text */}
+              {arches.map((arch) => (
+                <motion.path
+                  key={arch.d}
+                  d={arch.d}
+                  stroke="currentColor"
+                  strokeWidth="1"
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: 1, opacity: arch.opacity }}
+                  transition={{ delay: arch.delay, duration: 2, ease }}
+                />
+              ))}
+            </svg>
+
+            <div
+              className="relative w-[78%] pt-[12%] text-center"
+              role="img"
+              aria-label="One Piece"
+            >
               <div
-                className="flex justify-center font-display font-black text-7xl md:text-[11rem] tracking-tight leading-none py-2"
-                style={{
-                  transformStyle: "preserve-3d",
-                  WebkitTransformStyle: "preserve-3d",
-                }}
+                className="font-display font-light leading-none tracking-[0.28em] pl-[0.28em] text-white"
+                style={{ fontSize: "9cqi" }}
               >
-                {textOne.map((char, index) => (
-                  <motion.span
-                    key={index}
-                    variants={letter3DVariants}
-                    className="inline-block relative text-white transform-gpu will-change-transform"
-                    style={{
-                      transformStyle: "preserve-3d",
-                      WebkitTransformStyle: "preserve-3d",
-                      textShadow: `
-                        0 1px 0 #ffffff,
-                        0 2px 0 #cccccc,
-                        0 3px 0 #bbbbbb,
-                        0 4px 0 #aaaaaa,
-                        0 10px 20px rgba(0,0,0,0.8)
-                      `,
-                    }}
-                  >
-                    {char}
-                  </motion.span>
-                ))}
+                {word("ONE", 0.35, "pb-[0.08em]")}
               </div>
 
-              {/* "PIECE" - Brand Gradient 3D Text */}
               <div
-                className="flex justify-center font-display font-black text-7xl md:text-[11rem] tracking-tight leading-none -mt-2 md:-mt-6 py-2"
-                style={{
-                  transformStyle: "preserve-3d",
-                  WebkitTransformStyle: "preserve-3d",
-                }}
+                className="font-display font-black leading-none tracking-tight mt-1"
+                style={{ fontSize: "19cqi" }}
               >
-                {textPiece.map((char, index) => (
-                  <motion.span
-                    key={index}
-                    variants={letter3DVariants}
-                    className="inline-block relative transform-gpu will-change-transform text-transparent bg-clip-text bg-gradient-to-r from-brand-200 via-brand-400 to-brand-300"
-                    style={{
-                      transformStyle: "preserve-3d",
-                      WebkitTransformStyle: "preserve-3d",
-                      filter: "drop-shadow(0px 15px 25px rgba(0,0,0,0.9))",
-                      WebkitTextStroke: "1px rgba(255, 255, 255, 0.15)",
-                    }}
-                  >
-                    {char}
-                  </motion.span>
-                ))}
+                {word(
+                  "PIECE",
+                  0.6,
+                  "pb-[0.08em] text-transparent bg-clip-text bg-gradient-to-b from-white via-brand-200 to-brand-400",
+                )}
               </div>
 
-              {/* Tagline */}
-              <div className="overflow-hidden mt-6">
-                <motion.p
-                  initial={{ y: "100%", opacity: 0, letterSpacing: "0.2em" }}
-                  animate={{ y: "0%", opacity: 0.6, letterSpacing: "0.6em" }}
-                  transition={{
-                    delay: 1.1,
-                    duration: 1.2,
-                    ease: [0.16, 1, 0.3, 1],
-                  }}
-                  className="text-white text-[10px] md:text-xs uppercase font-sans font-light pl-[0.6em]"
-                >
-                  Your Statement. Your Style.
-                </motion.p>
-              </div>
-            </motion.div>
+              {/* Diamond divider */}
+              <motion.div
+                {...fadeIn(1.2)}
+                className="flex items-center justify-center gap-3 mt-4"
+              >
+                <span className="h-px w-10 bg-gradient-to-r from-transparent to-brand-300" />
+                <span className="h-1.5 w-1.5 rotate-45 bg-brand-300" />
+                <span className="h-px w-10 bg-gradient-to-l from-transparent to-brand-300" />
+              </motion.div>
+
+              <motion.p
+                {...fadeIn(1.35, 10)}
+                className="mt-3 text-white/60 font-light uppercase tracking-[0.32em] pl-[0.32em] whitespace-nowrap"
+                style={{ fontSize: "2.5cqi" }}
+              >
+                Your Statement. Your Style.
+              </motion.p>
+            </div>
           </div>
 
-          {/* Bottom Bar: Progress Tracking */}
-          <div className="w-full max-w-sm z-10 flex flex-col items-center gap-3">
-            <div className="w-full flex justify-between items-center text-white/50 text-[10px] font-mono tracking-widest">
-              <span>LOADING</span>
-              <span className="text-white">
-                {String(progress).padStart(3, "0")}%
-              </span>
+          {/* Progress: a thread being stitched */}
+          <motion.div
+            {...fadeIn(0.3, 10)}
+            className="relative w-full max-w-xs flex flex-col items-center gap-3"
+          >
+            <div className="font-display font-light text-4xl text-white tabular-nums">
+              {progress}
+              <span className="text-sm text-brand-300 ml-1">%</span>
             </div>
 
-            {/* Ultra-Fine Track */}
-            <div className="w-full h-[1.5px] bg-white/10 relative overflow-hidden rounded-full">
-              <motion.div
-                className="absolute inset-y-0 left-0 bg-gradient-to-r from-brand-400 to-white rounded-full shadow-[0_0_10px_rgba(255,255,255,0.5)] transform-gpu"
-                style={{ width: `${progress}%` }}
-                transition={{ ease: "linear" }}
+            <div
+              role="progressbar"
+              aria-label="Loading"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress}
+              className="relative w-full h-px"
+            >
+              <div className="absolute inset-0 text-white/15 bg-[repeating-linear-gradient(90deg,currentColor_0_8px,transparent_8px_14px)]" />
+              <div
+                className="absolute inset-0 text-brand-200 bg-[repeating-linear-gradient(90deg,currentColor_0_8px,transparent_8px_14px)]"
+                style={{ clipPath: `inset(0 ${100 - progress}% 0 0)` }}
+              />
+              <span
+                className="absolute top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-white shadow-[0_0_12px_3px_rgba(255,255,255,0.5)]"
+                style={{ left: `${progress}%` }}
               />
             </div>
-          </div>
+
+            <span className="text-[9px] text-white/35 uppercase tracking-[0.5em] pl-[0.5em]">
+              Loading
+            </span>
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
